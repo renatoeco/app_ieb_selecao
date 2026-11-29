@@ -4,13 +4,17 @@ from bson import ObjectId
 import re
 from email.utils import parseaddr
 
+
+
 from funcoes_auxiliares import (
     conectar_mongo_ieb_selecao,
     sincronizar_conversas_gmail,
     consultar_conversas_gmail,
     recuperar_anexo_gmail,
     enviar_email_gmail,
-    responder_email_gmail
+    responder_email_gmail,
+    atualizar_status_leitura_gmail,
+    conectar_gmail
 )
 
 
@@ -75,6 +79,28 @@ with st.sidebar:
 ###########################################################################################################
 # FUNÇÕES AUXILIARES
 ###########################################################################################################
+
+
+def atualizar_leitura_callback(
+    chave,
+    projeto_id,
+    thread_id,
+    message_id
+):
+    """Atualiza imediatamente o estado de leitura da mensagem."""
+
+    resultado = atualizar_status_leitura_gmail(
+        projeto_id=projeto_id,
+        thread_id=thread_id,
+        message_id=message_id,
+        lida=st.session_state[chave]
+    )
+
+    if not resultado["sucesso"]:
+        st.session_state[chave] = not st.session_state[chave]
+        st.session_state["erro_atualizacao_leitura"] = resultado["erro"]
+
+
 
 @st.dialog("Enviar mensagem", width="medium")
 def dialog_enviar_mensagem(projeto_id, projeto):
@@ -365,8 +391,17 @@ else:
 
             else:
 
+                # Normaliza os endereços utilizados na identificação dos remetentes.
                 email_organizacao = str(
-                    projeto.get("E-mail da organização", "")
+                    projeto.get("E-mail da organização", "") or ""
+                ).strip().lower()
+
+                perfil_gmail = conectar_gmail().users().getProfile(
+                    userId="me"
+                ).execute()
+
+                email_institucional = perfil_gmail.get(
+                    "emailAddress", ""
                 ).strip().lower()
 
                 ###########################################################################################################
@@ -395,11 +430,12 @@ else:
                         # Exibe as mensagens na ordem retornada pelo Gmail.
                         for mensagem in mensagens:
 
+                            # Normaliza o endereço do remetente.
                             remetente = parseaddr(
                                 mensagem.get("remetente", "")
-                            )[1].lower()
+                            )[1].strip().lower()
 
-                            # Identifica as mensagens enviadas pela organização.
+                            # Define a posição da mensagem conforme o endereço da organização.
                             tipo_chat = (
                                 "user"
                                 if remetente == email_organizacao
@@ -408,13 +444,50 @@ else:
 
                             with st.chat_message(tipo_chat):
 
-                                # Prioriza o nome do usuário registrado no MongoDB.
+                                # Prioriza o nome registrado no MongoDB.
                                 autor_exibicao = (
                                     mensagem.get("autor_nome")
                                     or mensagem.get("remetente", "")
                                 )
 
-                                st.markdown(f"**{autor_exibicao}**")
+                                # Organiza a identificação do remetente e o controle de leitura.
+                                with st.container(
+                                    horizontal=True,
+                                    horizontal_alignment="distribute",
+                                    vertical_alignment="center"
+                                ):
+
+                                    st.markdown(
+                                        f"**{autor_exibicao}**"
+                                    )
+
+                                    # Exibe o controle de leitura para mensagens não institucionais.
+                                    if remetente != email_institucional:
+
+                                        chave_lida = (
+                                            f"lida_{projeto_id}_"
+                                            f"{conversa['gmail_thread_id']}_"
+                                            f"{mensagem['gmail_message_id']}"
+                                        )
+
+                                        # Inicializa o estado com o valor persistido no MongoDB.
+                                        if chave_lida not in st.session_state:
+                                            st.session_state[chave_lida] = mensagem.get(
+                                                "lida", False
+                                            )
+
+                                        st.checkbox(
+                                            "Mensagem lida",
+                                            key=chave_lida,
+                                            on_change=atualizar_leitura_callback,
+                                            args=(
+                                                chave_lida,
+                                                projeto_id,
+                                                conversa["gmail_thread_id"],
+                                                mensagem["gmail_message_id"]
+                                            ),
+                                            disabled=tipo_usuario not in ("admin", "equipe")
+                                        )
 
                                 # Exibe a data, a hora e todos os destinatários.
                                 data_mensagem = mensagem.get("data_mensagem", "")
@@ -619,3 +692,7 @@ else:
                                         st.caption(
                                             resultado_resposta["erro"]
                                         )
+
+                # Exibe eventuais erros ocorridos na atualização do estado de leitura.
+                if st.session_state.get("erro_atualizacao_leitura"):
+                    st.error(st.session_state.pop("erro_atualizacao_leitura"))

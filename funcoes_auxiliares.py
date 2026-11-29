@@ -17,6 +17,61 @@ from uuid import uuid4
 
 
 
+
+
+
+
+
+
+
+
+def atualizar_status_leitura_gmail(projeto_id, thread_id, message_id, lida):
+    """Atualiza o estado de leitura de uma mensagem no MongoDB."""
+
+    try:
+        db_ieb_selecao = conectar_mongo_ieb_selecao()
+        col_projetos = db_ieb_selecao["projetos"]
+
+        resultado = col_projetos.update_one(
+            {
+                "_id": projeto_id,
+                "conversas.gmail_thread_id": thread_id
+            },
+            {
+                "$set": {
+                    "conversas.$[conversa].mensagens.$[mensagem].lida": bool(lida)
+                }
+            },
+            array_filters=[
+                {"conversa.gmail_thread_id": thread_id},
+                {"mensagem.id": message_id}
+            ]
+        )
+
+        if resultado.matched_count == 0:
+            return {
+                "sucesso": False,
+                "erro": "Projeto, conversa ou mensagem não encontrado."
+            }
+
+        return {
+            "sucesso": True,
+            "erro": None
+        }
+
+    except Exception as erro:
+        return {
+            "sucesso": False,
+            "erro": str(erro)
+        }
+
+
+
+
+
+
+
+
 def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
     """Envia uma resposta e registra seu identificador e autor na conversa."""
 
@@ -670,9 +725,8 @@ def consultar_conversas_gmail(projeto_id):
             if not thread_id:
                 continue
 
-            # Organiza os autores pelo identificador de cada mensagem.
-            autores_mensagens = {
-                item["id"]: item.get("autor_id")
+            registros_mensagens = {
+                item["id"]: item
                 for item in conversa_registrada.get("mensagens", [])
                 if item.get("id")
             }
@@ -723,10 +777,16 @@ def consultar_conversas_gmail(projeto_id):
 
                 gmail_message_id = mensagem.get("id")
 
-                # Recupera o autor associado à mensagem no MongoDB.
-                autor_id = autores_mensagens.get(gmail_message_id)
+                registro_mensagem = registros_mensagens.get(
+                    gmail_message_id,
+                    {}
+                )
+
+                autor_id = registro_mensagem.get("autor_id")
 
                 autor_mensagem = recuperar_nome_autor(autor_id)
+
+                lida = registro_mensagem.get("lida", False)
 
                 mensagens.append({
                     "gmail_message_id": gmail_message_id,
@@ -738,7 +798,8 @@ def consultar_conversas_gmail(projeto_id):
                     "corpo": corpo,
                     "tipo_conteudo": mime_type,
                     "autor_nome": autor_mensagem,
-                    "anexos": extrair_anexos_gmail(payload)
+                    "anexos": extrair_anexos_gmail(payload),
+                    "lida": lida,
                 })
 
             conversas.append({
