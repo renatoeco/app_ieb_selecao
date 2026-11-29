@@ -1,4 +1,5 @@
 env_ieb_selecao
 .streamlit/secrets.toml
-__pycache__
+__pycache__/
+*.py[cod]
 gerar_refresh_token.py
