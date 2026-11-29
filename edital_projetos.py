@@ -66,6 +66,17 @@ col_editais = db["editais"]
 ###########################################################################################################
 
 
+
+def salvar_ordenacao_projetos(chave_widget, chave_valor):
+    """
+    Mantém a ordenação selecionada em uma chave persistente.
+    """
+    st.session_state[chave_valor] = st.session_state.get(chave_widget)
+
+
+
+
+
 def salvar_valor_filtro(chave_widget, chave_valor):
     """
     Mantém os valores dos filtros em chaves independentes dos widgets.
@@ -488,10 +499,14 @@ else:
                             f"_filtro_tags_{codigo_edital_filtro}", []
                         )
 
-                    # Controla a exibição dos filtros e da seleção.
+
+
+
+
+                    # Controla a exibição dos filtros, seleção e ordenação.
                     modo_interface = st.segmented_control(
                         "Modo de visualização",
-                        options=["Filtros", "Selecionar"],
+                        options=["Filtros", "Selecionar", "Ordenar"],
                         default="Filtros",
                         key="_modo_selecao_projetos",
                         label_visibility="collapsed"
@@ -506,6 +521,13 @@ else:
 
                     if "Banco" not in nomes_estagios_filtro:
                         nomes_estagios_filtro.append("Banco")
+
+                    # Inicializa a ordenação persistente.
+                    chave_ordenacao = "_ordenacao_projetos"
+                    chave_widget_ordenacao = "_ordenacao_projetos_widget"
+
+                    if chave_ordenacao not in st.session_state:
+                        st.session_state[chave_ordenacao] = "Código de recebimento"
 
                     # Exibe os campos somente no modo Filtros.
                     if modo_interface == "Filtros":
@@ -550,7 +572,32 @@ else:
                                 )
                             )
 
-                    # Recupera os valores persistentes, mesmo quando os widgets estão ocultos.
+                    # Exibe as opções de ordenação.
+                    elif modo_interface == "Ordenar":
+
+                        if chave_widget_ordenacao not in st.session_state:
+                            st.session_state[chave_widget_ordenacao] = (
+                                st.session_state[chave_ordenacao]
+                            )
+
+                        st.radio(
+                            "Ordenar por",
+                            options=[
+                                "Código de recebimento",
+                                "Sigla da organização",
+                                "Nome da organização"
+                            ],
+                            horizontal=True,
+                            key=chave_widget_ordenacao,
+                            label_visibility="collapsed",
+                            on_change=salvar_ordenacao_projetos,
+                            args=(
+                                chave_widget_ordenacao,
+                                chave_ordenacao
+                            )
+                        )
+
+                    # Recupera os valores persistentes dos filtros.
                     estagios_selecionados = st.session_state.get(
                         chave_filtro_estagios, []
                     )
@@ -594,8 +641,6 @@ else:
 
 
 
-
-
                 ###########################################################################################################
                 # LISTAGEM DE PROJETOS
                 ###########################################################################################################
@@ -609,13 +654,38 @@ else:
 
                 else:
 
+                    # Recupera a ordenação selecionada.
+                    ordenacao_selecionada = st.session_state.get(
+                        "_ordenacao_projetos",
+                        "Código de recebimento"
+                    )
 
+                    # Relaciona as opções de ordenação aos campos do DataFrame.
+                    campos_ordenacao = {
+                        "Código de recebimento": "codigo_recebimento",
+                        "Sigla da organização": "Sigla da organização",
+                        "Nome da organização": "Nome da organização"
+                    }
 
+                    campo_ordenacao = campos_ordenacao.get(ordenacao_selecionada)
 
+                    # Aplica a ordenação crescente à lista já filtrada.
+                    if campo_ordenacao in df_projetos.columns:
+                        df_projetos = df_projetos.sort_values(
+                            by=campo_ordenacao,
+                            ascending=True,
+                            key=lambda coluna: coluna.astype(str).str.strip().str.casefold(),
+                            na_position="last"
+                        ).copy()
+
+                    else:
+                        st.warning(
+                            f"Não foi possível ordenar por "
+                            f"{ordenacao_selecionada}: campo não encontrado."
+                        )
 
                     # Converte os registros do DataFrame em uma lista de dicionários.
                     propostas = df_projetos.to_dict(orient="records")
-
 
 
 
