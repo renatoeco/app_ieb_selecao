@@ -26,14 +26,19 @@ tipo_usuario = st.session_state["tipo_usuario"]
 # Permite retornar à listagem original de editais.
 with st.sidebar:
     if st.button(
-        "Voltar para Editais",
-        icon=":material/arrow_back:",
-        type="secondary"
+        "Voltar para Home",
+        icon=":material/home:",
+        type="secondary",
+        width="stretch"
     ):
 
         if tipo_usuario == "admin":
         
             st.session_state["pagina_atual"] = "home_admin"
+
+        elif tipo_usuario == "equipe":
+        
+            st.session_state["pagina_atual"] = "home_equipe"
 
         elif tipo_usuario == "avaliador":
         

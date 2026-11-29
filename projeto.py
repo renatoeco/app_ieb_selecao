@@ -37,8 +37,61 @@ col_pessoas = db_ieb_selecao["pessoas"]
 
 st.logo("images/logo_selecao.png", size="large")
 
+
+
+# IDENTIFICAÇÃO DO USUÁRIO
+
+# Recupera o identificador do usuário logado.
+id_usuario = st.session_state.get("id_usuario")
+
+if isinstance(id_usuario, str):
+    resultado_id = re.search(r"[0-9a-fA-F]{24}", id_usuario)
+
+    if resultado_id:
+        id_usuario = ObjectId(resultado_id.group())
+    else:
+        id_usuario = None
+
+tipo_usuario = st.session_state.get("tipo_usuario", "")
+
+
+
+# SIDEBAR
+
 with st.sidebar:
-    if st.button("Voltar para Projetos", icon=":material/arrow_back:"):
+
+
+    # Botão para voltar para  Home
+    if st.button(
+        "Voltar para Home",
+        icon=":material/home:",
+        type="secondary",
+        width="stretch"
+    ):
+
+        if tipo_usuario == "admin":
+        
+            st.session_state["pagina_atual"] = "home_admin"
+
+        elif tipo_usuario == "equipe":
+        
+            st.session_state["pagina_atual"] = "home_equipe"
+
+        elif tipo_usuario == "avaliador":
+        
+            st.session_state["pagina_atual"] = "home_avaliador"
+
+        st.session_state.pop("edital_selecionado", None)
+        st.rerun()
+
+
+
+    # Botão de voltar para o Edital
+    if st.button(
+        "Voltar para o Edital", 
+        icon=":material/campaign:",
+        width="stretch"
+        ):
         st.session_state["pagina_atual"] = "ver_projetos"
         st.rerun()
 
@@ -213,82 +266,7 @@ def preparar_anexo_callback(message_id, attachment_id, chave_anexo):
 
 
 
-# def preparar_anexo_callback(message_id, attachment_id, chave_anexo):
-#     """Recupera um anexo do Gmail e registra cada etapa da execução."""
 
-#     chave_log = f"log_{chave_anexo}"
-
-#     # Inicializa o registro de execução.
-#     st.session_state[chave_log] = [
-#         "Callback iniciado.",
-#         f"Message ID recebido: {message_id}",
-#         f"Attachment ID recebido: {attachment_id}"
-#     ]
-
-#     try:
-#         st.session_state[chave_log].append(
-#             "Chamando recuperar_anexo_gmail()."
-#         )
-
-#         resultado = recuperar_anexo_gmail(
-#             message_id,
-#             attachment_id
-#         )
-
-#         st.session_state[chave_log].append(
-#             f"Retorno recebido: sucesso={resultado.get('sucesso')}"
-#         )
-
-#         if resultado["sucesso"]:
-#             st.session_state[chave_anexo] = resultado["arquivo"]
-#             st.session_state[f"status_{chave_anexo}"] = "sucesso"
-
-#             st.session_state[chave_log].append(
-#                 f"Arquivo armazenado: {len(resultado['arquivo'])} bytes."
-#             )
-
-#         else:
-#             st.session_state[f"status_{chave_anexo}"] = resultado["erro"]
-
-#             st.session_state[chave_log].append(
-#                 f"Erro retornado pelo Gmail: {resultado['erro']}"
-#             )
-
-#     except Exception as erro:
-#         st.session_state[f"status_{chave_anexo}"] = str(erro)
-
-#         st.session_state[chave_log].append(
-#             f"Exceção no callback: {type(erro).__name__}: {erro}"
-#         )
-
-
-
-
-
-
-
-
-
-
-
-
-
-###########################################################################################################
-# IDENTIFICAÇÃO DO USUÁRIO
-###########################################################################################################
-
-# Recupera o identificador do usuário logado.
-id_usuario = st.session_state.get("id_usuario")
-
-if isinstance(id_usuario, str):
-    resultado_id = re.search(r"[0-9a-fA-F]{24}", id_usuario)
-
-    if resultado_id:
-        id_usuario = ObjectId(resultado_id.group())
-    else:
-        id_usuario = None
-
-tipo_usuario = st.session_state.get("tipo_usuario", "")
 
 
 ###########################################################################################################

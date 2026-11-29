@@ -360,10 +360,7 @@ def login():
     # FORMULÁRIO DE LOGIN
     # ##############################################################################################################
 
-    # # Colunas para centralização
-    # esq, centro, dir = st.columns([2, 2, 2])
 
-    # with centro.form("login_form", border=False):
 
 
 
@@ -498,7 +495,7 @@ else:
                 st.Page(
                     "editais_lista.py",
                     title="Editais",
-                    icon=":material/analytics:"
+                    icon=":material/campaign:"
                 ),
                 st.Page(
                     "editais_gerenciar.py",
