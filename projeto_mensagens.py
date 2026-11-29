@@ -1,4 +1,4 @@
-
+import datetime
 import streamlit as st
 from bson import ObjectId
 import re
@@ -408,7 +408,24 @@ else:
                 # EXIBIÇÃO DAS CONVERSAS
                 ###########################################################################################################
 
-                for conversa in resultado_consulta["conversas"]:
+                # Ordena as conversas pela data da mensagem mais recente.
+                conversas_ordenadas = sorted(
+                    resultado_consulta["conversas"],
+                    key=lambda conversa: max(
+                        (
+                            datetime.datetime.strptime(
+                                mensagem["data_mensagem"],
+                                "%d/%m/%Y %H:%M"
+                            )
+                            for mensagem in conversa.get("mensagens", [])
+                            if mensagem.get("data_mensagem")
+                        ),
+                        default=datetime.datetime.min
+                    ),
+                    reverse=True
+                )
+
+                for conversa in conversas_ordenadas:
 
                     with st.container(border=True):
 

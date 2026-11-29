@@ -5,7 +5,9 @@ from funcoes_auxiliares import (
     conectar_mongo_ieb_selecao,
     container_cinza,
     configurar_containers_cinza,
-    renderizar_tag_css
+    renderizar_tag_css,
+    enviar_email_gmail,
+    sincronizar_conversas_gmail
 )
 
 from google.oauth2.service_account import Credentials
@@ -67,6 +69,234 @@ col_editais = db["editais"]
 
 
 
+@st.dialog("Enviar mensagem", width="large")
+def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
+    """
+    Envia mensagens individuais para os projetos selecionados
+    e registra cada conversa no respectivo documento do MongoDB.
+    """
+
+    import re
+
+    chave_resultado = "_resultado_envio_mensagem_lote"
+
+    # Exibe o resultado caso o envio já tenha sido concluído.
+    resultado_anterior = st.session_state.get(chave_resultado)
+
+    if resultado_anterior is not None:
+
+        st.write("**Resultado do envio**")
+
+        st.write(
+            f"{resultado_anterior['enviados']} mensagens enviadas e "
+            f"{resultado_anterior['falhas']} falhas."
+        )
+
+        for erro in resultado_anterior["detalhes"]:
+            st.warning(erro)
+
+        return
+
+    # Prepara a identificação dos projetos selecionados.
+    identificacao_projetos = [
+        (
+            f"{projeto.get('codigo_recebimento', 'Sem código')} - "
+            f"{projeto.get('Sigla da organização', 'Sem sigla')}"
+        )
+        for projeto in projetos
+    ]
+
+    st.write("**Enviar mensagem para os projetos:**")
+
+    st.write(", ".join(identificacao_projetos))
+
+    st.divider()
+
+    # Formulário de composição da mensagem.
+    with st.form("form_enviar_mensagem_projetos"):
+
+        assunto = st.text_input(
+            "Assunto",
+            placeholder="Informe o assunto do e-mail"
+        )
+
+        texto_mensagem = st.text_area(
+            "Mensagem",
+            height=200,
+            placeholder="Digite a mensagem..."
+        )
+
+        enviar = st.form_submit_button(
+            "Enviar mensagem",
+            type="primary",
+            icon=":material/mail:"
+        )
+
+    if enviar:
+
+        # Valida os campos obrigatórios.
+        if not assunto.strip():
+
+            st.error("Informe o assunto da mensagem.")
+
+        elif not texto_mensagem.strip():
+
+            st.error("Escreva o conteúdo da mensagem.")
+
+        else:
+
+            autor_id = st.session_state.get("id_usuario")
+
+            if autor_id is None:
+
+                st.error("Não foi possível identificar o usuário logado.")
+
+            else:
+
+                quantidade_total = len(projetos)
+                quantidade_enviados = 0
+                detalhes_falhas = []
+
+                # Executa o envio individual para cada projeto.
+                with st.spinner("Enviando mensagens aos projetos..."):
+
+                    barra_progresso = st.progress(
+                        0,
+                        text="Preparando o envio..."
+                    )
+
+                    for indice, projeto in enumerate(projetos, start=1):
+
+                        codigo = str(
+                            projeto.get("codigo_recebimento", "")
+                        ).strip()
+
+                        identificacao = (
+                            f"{codigo} - "
+                            f"{projeto.get('Sigla da organização', '')}"
+                        )
+
+                        try:
+
+                            # Recupera o documento e o endereço da organização.
+                            documento = col_projetos.find_one(
+                                {
+                                    "codigo_edital": codigo_edital,
+                                    "codigo_recebimento": codigo
+                                },
+                                {
+                                    "_id": 1,
+                                    "E-mail da organização": 1
+                                }
+                            )
+
+                            if not documento:
+
+                                detalhes_falhas.append(
+                                    f"{identificacao}: projeto não encontrado no MongoDB."
+                                )
+
+                            else:
+
+                                destinatario = str(
+                                    documento.get(
+                                        "E-mail da organização", ""
+                                    ) or ""
+                                ).strip()
+
+                                # Valida o endereço de e-mail.
+                                if not re.fullmatch(
+                                    r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                                    destinatario
+                                ):
+
+                                    detalhes_falhas.append(
+                                        f"{identificacao}: endereço de e-mail ausente ou inválido."
+                                    )
+
+                                else:
+
+                                    # Envia e registra a mensagem no projeto.
+                                    resultado = enviar_email_gmail(
+                                        projeto_id=documento["_id"],
+                                        destinatarios=[destinatario],
+                                        assunto=assunto.strip(),
+                                        mensagem=texto_mensagem,
+                                        autor_id=autor_id
+                                    )
+
+                                    if resultado.get("sucesso"):
+
+                                        quantidade_enviados += 1
+
+                                    elif resultado.get("enviado"):
+
+                                        detalhes_falhas.append(
+                                            f"{identificacao}: e-mail enviado, "
+                                            f"mas não foi possível registrar a conversa. "
+                                            f"{resultado.get('erro', '')}"
+                                        )
+
+                                    else:
+
+                                        detalhes_falhas.append(
+                                            f"{identificacao}: "
+                                            f"{resultado.get('erro', 'Falha no envio.')}"
+                                        )
+
+                        except Exception as erro:
+
+                            detalhes_falhas.append(
+                                f"{identificacao}: {str(erro)}"
+                            )
+
+                        # Atualiza o progresso após cada projeto processado.
+                        barra_progresso.progress(
+                            indice / quantidade_total,
+                            text=(
+                                f"Processando projeto {indice} de "
+                                f"{quantidade_total}..."
+                            )
+                        )
+
+                # Registra o resultado para impedir um segundo envio acidental.
+                st.session_state[chave_resultado] = {
+                    "enviados": quantidade_enviados,
+                    "falhas": len(detalhes_falhas),
+                    "detalhes": detalhes_falhas
+                }
+
+                # Exibe o resultado final.
+                if quantidade_enviados:
+
+                    st.toast(
+                        f"{quantidade_enviados} mensagens enviadas com sucesso!",
+                        icon=":material/check_circle:"
+                    )
+
+                if detalhes_falhas:
+
+                    st.warning(
+                        f"{len(detalhes_falhas)} projeto(s) apresentaram falhas."
+                    )
+
+                    for erro in detalhes_falhas:
+                        st.write(f"- {erro}")
+
+                elif quantidade_enviados == quantidade_total:
+
+                    st.toast(
+                        "Todos os e-mails foram enviados e registrados!",
+                        icon=":material/check_circle:"
+                    )
+
+                st.rerun()
+
+
+
+
+
+
 def salvar_ordenacao_projetos(chave_widget, chave_valor):
     """
     Mantém a ordenação selecionada em uma chave persistente.
@@ -112,6 +342,8 @@ def renderizar_projeto(projeto, indice):
             codigo_recebimento = projeto.get("codigo_recebimento", "Sem código")
             sigla = projeto.get("Sigla da organização", "Sem sigla")
             nome_org = projeto.get("Nome da organização", "Organização sem nome")
+
+
 
             st.markdown(
                 f'<span style="color: #2F5AA1; font-weight: bold;">{codigo_recebimento}</span> - '
@@ -688,7 +920,54 @@ else:
                     propostas = df_projetos.to_dict(orient="records")
 
 
+                    # Sincroniza as conversas dos projetos antes da exibição dos cards.
+                    codigos_projetos = [
+                        str(projeto.get("codigo_recebimento", "")).strip()
+                        for projeto in propostas
+                        if projeto.get("codigo_recebimento")
+                    ]
 
+                    documentos_gmail = list(
+                        col_projetos.find(
+                            {
+                                "codigo_edital": edital.get("codigo_edital"),
+                                "codigo_recebimento": {
+                                    "$in": codigos_projetos
+                                }
+                            },
+                            {
+                                "_id": 1,
+                                "codigo_recebimento": 1
+                            }
+                        )
+                    )
+
+                    for documento in documentos_gmail:
+
+                        projeto_id = documento["_id"]
+
+                        # Evita repetir a sincronização durante a sessão.
+                        chave_sincronizacao = (
+                            f"gmail_sincronizado_listagem_{projeto_id}"
+                        )
+
+                        if not st.session_state.get(chave_sincronizacao, False):
+
+                            with st.spinner(
+                                f"Sincronizando mensagens do projeto "
+                                f"{documento.get('codigo_recebimento', '')}..."
+                            ):
+
+                                resultado_sync = sincronizar_conversas_gmail(
+                                    projeto_id
+                                )
+
+                            st.session_state[chave_sincronizacao] = True
+
+                            if not resultado_sync.get("sucesso"):
+
+                                for erro in resultado_sync.get("erros", []):
+                                    st.warning(erro)
 
 
                     # #########################################################################################################
@@ -880,6 +1159,30 @@ else:
                                     horizontal_alignment="right",
                                     vertical_alignment="center"
                                 ):
+
+                                    ###########################################################################################################
+                                    # Envia uma mensagem individual para cada projeto selecionado.
+                                    ###########################################################################################################
+                                    if st.button(
+                                        "Enviar mensagem",
+                                        icon=":material/mail:",
+                                        disabled=quantidade_selecionados == 0,
+                                        key="enviar_mensagem_projetos"
+                                    ):
+
+                                        st.session_state.pop(
+                                            "_resultado_envio_mensagem_lote",
+                                            None
+                                        )
+
+                                        dialog_enviar_mensagem_projetos(
+                                            projetos=projetos_selecionados,
+                                            codigo_edital=edital.get("codigo_edital")
+                                        )
+
+
+
+
 
                                     ###########################################################################################################
                                     # POPOVER: MUDAR ESTÁGIO
