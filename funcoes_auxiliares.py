@@ -17,32 +17,24 @@ from uuid import uuid4
 
 
 
-
-
 def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
-    """Envia uma resposta a todos os participantes de uma conversa existente no Gmail."""
+    """Envia uma resposta e registra seu identificador e autor na conversa."""
 
     import base64
+    from bson import ObjectId
     from email.mime.text import MIMEText
     from email.utils import getaddresses
 
     try:
-        # Valida o conteúdo e o identificador do autor.
+        # Valida os dados da resposta.
         if not mensagem.strip():
-            return {
-                "sucesso": False,
-                "enviado": False,
-                "registrado": False,
-                "erro": "A mensagem não pode estar vazia."
-            }
+            raise ValueError("A mensagem não pode estar vazia.")
 
         if autor_id is None:
-            return {
-                "sucesso": False,
-                "enviado": False,
-                "registrado": False,
-                "erro": "Não foi possível identificar o usuário responsável."
-            }
+            raise ValueError("Não foi possível identificar o usuário responsável.")
+
+        if isinstance(autor_id, str):
+            autor_id = ObjectId(autor_id)
 
         gmail = conectar_gmail()
 
@@ -58,7 +50,7 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
         if not mensagens_thread:
             raise Exception("A conversa não possui mensagens.")
 
-        # Identifica a mensagem mais recente da conversa.
+        # Identifica a mensagem mais recente.
         ultima_mensagem = max(
             mensagens_thread,
             key=lambda item: int(item.get("internalDate", 0))
@@ -78,52 +70,55 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
 
         email_proprio = perfil.get("emailAddress", "").lower()
 
-        # Reúne o remetente e os destinatários da última mensagem.
-        campos_destinatarios = [
-            headers.get("from", ""),
-            headers.get("to", ""),
-            headers.get("cc", "")
-        ]
-
-        enderecos = getaddresses(campos_destinatarios)
-
+        # Identifica os participantes externos da conversa.
         destinatarios = []
-        for _, endereco in enderecos:
 
-            endereco = endereco.strip().lower()
+        for mensagem_gmail in mensagens_thread:
 
-            if (
-                endereco
-                and endereco != email_proprio
-                and endereco not in destinatarios
-            ):
-                destinatarios.append(endereco)
+            headers_mensagem = {
+                item["name"].lower(): item["value"]
+                for item in mensagem_gmail.get("payload", {}).get("headers", [])
+            }
+
+            campos = [
+                headers_mensagem.get("from", ""),
+                headers_mensagem.get("to", ""),
+                headers_mensagem.get("cc", ""),
+                headers_mensagem.get("reply-to", "")
+            ]
+
+            for _, endereco in getaddresses(campos):
+
+                endereco = endereco.strip().lower()
+
+                if (
+                    endereco
+                    and endereco != email_proprio
+                    and endereco not in destinatarios
+                ):
+                    destinatarios.append(endereco)
 
         if not destinatarios:
             raise Exception(
-                "Não foram encontrados destinatários para responder."
+                "Não foram encontrados destinatários externos na conversa."
             )
 
-        # Preserva o assunto original da conversa.
+        # Preserva o assunto e os cabeçalhos da conversa original.
         assunto_original = headers.get("subject", "")
 
-        if assunto_original.lower().startswith("re:"):
-            assunto_resposta = assunto_original
-        else:
-            assunto_resposta = f"Re: {assunto_original}"
+        assunto_resposta = (
+            assunto_original
+            if assunto_original.lower().startswith("re:")
+            else f"Re: {assunto_original}"
+        )
 
-        # Prepara os cabeçalhos necessários para manter a conversa.
         message_id_original = headers.get("message-id", "")
-
         referencias = headers.get("references", "").strip()
 
-        if message_id_original:
-            if message_id_original not in referencias:
-                referencias = (
-                    f"{referencias} {message_id_original}".strip()
-                )
+        if message_id_original and message_id_original not in referencias:
+            referencias = f"{referencias} {message_id_original}".strip()
 
-        # Monta a mensagem de resposta.
+        # Monta e envia a resposta vinculada à conversa.
         email = MIMEText(mensagem, "plain", "utf-8")
         email["To"] = ", ".join(destinatarios)
         email["Subject"] = assunto_resposta
@@ -138,7 +133,6 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
             email.as_bytes()
         ).decode("utf-8")
 
-        # Envia a resposta vinculada à conversa existente.
         resposta = gmail.users().messages().send(
             userId="me",
             body={
@@ -150,12 +144,7 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
         novo_message_id = resposta.get("id")
 
         if not novo_message_id:
-            return {
-                "sucesso": False,
-                "enviado": True,
-                "registrado": False,
-                "erro": "O Gmail não retornou o identificador da mensagem."
-            }
+            raise Exception("O Gmail não retornou o identificador da mensagem.")
 
     except Exception as erro:
         return {
@@ -166,7 +155,7 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
         }
 
     try:
-        # Acrescenta a nova mensagem à conversa já registrada no projeto.
+        # Registra a resposta na conversa correspondente do projeto.
         db_ieb_selecao = conectar_mongo_ieb_selecao()
         col_projetos = db_ieb_selecao["projetos"]
 
@@ -177,9 +166,8 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
             },
             {
                 "$push": {
-                    "conversas.$.gmail_message_ids": novo_message_id,
-                    "conversas.$.autores_mensagens": {
-                        "gmail_message_id": novo_message_id,
+                    "conversas.$.mensagens": {
+                        "id": novo_message_id,
                         "autor_id": autor_id
                     }
                 }
@@ -211,8 +199,6 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
             "gmail_message_id": novo_message_id,
             "erro": str(erro)
         }
-
-
 
 
 
@@ -331,10 +317,10 @@ def remover_historico_resposta(texto):
 
 
 def sincronizar_conversas_gmail(projeto_id):
-    """Atualiza os identificadores das mensagens das conversas registradas."""
+    """Sincroniza as mensagens das conversas registradas no projeto."""
 
     try:
-        # Recupera as conversas já registradas no projeto.
+        # Recupera as conversas registradas no projeto.
         db_ieb_selecao = conectar_mongo_ieb_selecao()
         col_projetos = db_ieb_selecao["projetos"]
 
@@ -367,7 +353,7 @@ def sincronizar_conversas_gmail(projeto_id):
         total_mensagens_novas = 0
         erros = []
 
-        # Consulta exclusivamente as conversas já registradas.
+        # Consulta as conversas previamente registradas.
         for conversa in conversas_registradas:
 
             thread_id = conversa.get("gmail_thread_id")
@@ -384,38 +370,45 @@ def sincronizar_conversas_gmail(projeto_id):
 
                 conversas_consultadas += 1
 
-                # Identifica as mensagens já armazenadas no MongoDB.
-                ids_registrados = set(
-                    conversa.get("gmail_message_ids", [])
-                )
-
-                # Obtém os identificadores atuais da conversa no Gmail.
-                ids_gmail = {
-                    mensagem["id"]
-                    for mensagem in thread.get("messages", [])
-                    if mensagem.get("id")
+                # Identifica os IDs das mensagens já armazenadas.
+                ids_registrados = {
+                    item.get("id")
+                    for item in conversa.get("mensagens", [])
+                    if item.get("id")
                 }
 
-                # Mantém somente os identificadores ainda não registrados.
-                ids_novos = ids_gmail - ids_registrados
+                # Identifica as mensagens ainda não registradas.
+                mensagens_novas = [
+                    {
+                        "id": mensagem["id"],
+                        "autor_id": None
+                    }
+                    for mensagem in thread.get("messages", [])
+                    if (
+                        mensagem.get("id")
+                        and mensagem["id"] not in ids_registrados
+                    )
+                ]
 
-                if ids_novos:
+                if mensagens_novas:
+
+                    # Acrescenta somente as novas mensagens à conversa.
                     resultado = col_projetos.update_one(
                         {
                             "_id": projeto_id,
                             "conversas.gmail_thread_id": thread_id
                         },
                         {
-                            "$addToSet": {
-                                "conversas.$.gmail_message_ids": {
-                                    "$each": list(ids_novos)
+                            "$push": {
+                                "conversas.$.mensagens": {
+                                    "$each": mensagens_novas
                                 }
                             }
                         }
                     )
 
                     if resultado.matched_count:
-                        total_mensagens_novas += len(ids_novos)
+                        total_mensagens_novas += len(mensagens_novas)
                     else:
                         erros.append(
                             f"Não foi possível atualizar a conversa {thread_id}."
@@ -444,9 +437,6 @@ def sincronizar_conversas_gmail(projeto_id):
 
 
 
-
-
-
 def enviar_email_gmail(
     projeto_id,
     destinatarios,
@@ -454,12 +444,25 @@ def enviar_email_gmail(
     mensagem,
     autor_id
 ):
-    """Envia uma mensagem para múltiplos destinatários e registra a conversa no projeto."""
+    """Envia uma mensagem e registra a conversa no documento do projeto."""
 
     import base64
     from email.mime.text import MIMEText
+    from bson import ObjectId
 
     try:
+        # Valida o identificador do autor.
+        if autor_id is None:
+            return {
+                "sucesso": False,
+                "enviado": False,
+                "registrado": False,
+                "erro": "Não foi possível identificar o usuário responsável."
+            }
+
+        if isinstance(autor_id, str):
+            autor_id = ObjectId(autor_id)
+
         # Normaliza os endereços e remove valores vazios e duplicados.
         destinatarios = list(dict.fromkeys(
             str(email).strip()
@@ -513,7 +516,7 @@ def enviar_email_gmail(
         }
 
     try:
-        # Registra os identificadores da conversa e o autor no projeto.
+        # Registra a conversa e a primeira mensagem no projeto.
         db_ieb_selecao = conectar_mongo_ieb_selecao()
         col_projetos = db_ieb_selecao["projetos"]
 
@@ -523,8 +526,12 @@ def enviar_email_gmail(
                 "$push": {
                     "conversas": {
                         "gmail_thread_id": thread_id,
-                        "gmail_message_ids": [message_id],
-                        "autor_id": autor_id
+                        "mensagens": [
+                            {
+                                "id": message_id,
+                                "autor_id": autor_id
+                            }
+                        ]
                     }
                 }
             }
@@ -558,19 +565,21 @@ def enviar_email_gmail(
 
 
 
+
+
+
+
 def consultar_conversas_gmail(projeto_id):
-    """Consulta no Gmail as conversas registradas no documento do projeto."""
+    """Consulta as conversas do Gmail e identifica os autores das mensagens."""
 
     import base64
-    from bson import ObjectId
     from datetime import datetime, timezone
 
     def extrair_corpo(payload):
-        """Extrai o conteúdo textual de uma mensagem, sem processar anexos."""
+        """Extrai o conteúdo textual de uma mensagem."""
 
         mime_type = payload.get("mimeType", "")
-        body = payload.get("body", {})
-        dados = body.get("data")
+        dados = payload.get("body", {}).get("data")
 
         if dados and mime_type in ("text/plain", "text/html"):
             conteudo = base64.urlsafe_b64decode(dados).decode(
@@ -585,51 +594,35 @@ def consultar_conversas_gmail(projeto_id):
         for parte in partes:
             if parte.get("mimeType") == "text/plain":
                 resultado = extrair_corpo(parte)
-                if resultado:
+                if resultado[1]:
                     return resultado
 
         # Utiliza HTML quando não houver conteúdo em texto simples.
         for parte in partes:
             if parte.get("mimeType") == "text/html":
                 resultado = extrair_corpo(parte)
-                if resultado:
+                if resultado[1]:
                     return resultado
 
         # Percorre estruturas multipart aninhadas.
         for parte in partes:
             if parte.get("mimeType", "").startswith("multipart/"):
                 resultado = extrair_corpo(parte)
-                if resultado:
+                if resultado[1]:
                     return resultado
 
         return None, ""
 
     def recuperar_nome_autor(autor_id):
-        """Recupera o nome do usuário pelo identificador armazenado no MongoDB."""
+        """Recupera o nome do usuário pelo identificador armazenado."""
 
         if autor_id is None:
             return None
 
-        autor_id_busca = autor_id
-
-        # Converte identificadores textuais para ObjectId quando necessário.
-        if isinstance(autor_id, str):
-            try:
-                autor_id_busca = ObjectId(autor_id)
-            except Exception:
-                pass
-
         pessoa = col_pessoas.find_one(
-            {"_id": autor_id_busca},
+            {"_id": autor_id},
             {"nome_completo": 1}
         )
-
-        # Tenta localizar o registro caso o identificador esteja armazenado como texto.
-        if not pessoa and autor_id_busca != autor_id:
-            pessoa = col_pessoas.find_one(
-                {"_id": autor_id},
-                {"nome_completo": 1}
-            )
 
         if pessoa:
             return pessoa.get(
@@ -669,7 +662,7 @@ def consultar_conversas_gmail(projeto_id):
         gmail = conectar_gmail()
         conversas = []
 
-        # Consulta exclusivamente as conversas previamente registradas.
+        # Consulta exclusivamente as conversas registradas no projeto.
         for conversa_registrada in conversas_registradas:
 
             thread_id = conversa_registrada.get("gmail_thread_id")
@@ -677,30 +670,12 @@ def consultar_conversas_gmail(projeto_id):
             if not thread_id:
                 continue
 
-            # Recupera o autor da mensagem original.
-            autor_original_id = conversa_registrada.get("autor_id")
-
-            # Organiza os autores das respostas pelo identificador da mensagem.
+            # Organiza os autores pelo identificador de cada mensagem.
             autores_mensagens = {
-                item.get("gmail_message_id"): item.get("autor_id")
-                for item in conversa_registrada.get(
-                    "autores_mensagens",
-                    []
-                )
-                if item.get("gmail_message_id")
+                item["id"]: item.get("autor_id")
+                for item in conversa_registrada.get("mensagens", [])
+                if item.get("id")
             }
-
-            # Identifica o ID da mensagem original.
-            ids_mensagens_registradas = conversa_registrada.get(
-                "gmail_message_ids",
-                []
-            )
-
-            mensagem_original_id = (
-                ids_mensagens_registradas[0]
-                if ids_mensagens_registradas
-                else None
-            )
 
             thread = gmail.users().threads().get(
                 userId="me",
@@ -732,43 +707,26 @@ def consultar_conversas_gmail(projeto_id):
                 else:
                     data_mensagem = headers.get("date", "")
 
-                # Remove o histórico citado quando o conteúdo é texto simples.
+                # Remove o histórico citado em mensagens de texto simples.
                 if mime_type == "text/plain":
                     corpo = remover_historico_resposta(corpo)
 
                 # Reúne os destinatários dos cabeçalhos To e Cc.
-                destinatarios = [
-                    headers.get("to", ""),
-                    headers.get("cc", "")
-                ]
-
                 destinatarios = ", ".join(
                     endereco
-                    for endereco in destinatarios
+                    for endereco in [
+                        headers.get("to", ""),
+                        headers.get("cc", "")
+                    ]
                     if endereco
                 )
 
                 gmail_message_id = mensagem.get("id")
 
                 # Recupera o autor associado à mensagem no MongoDB.
-                if gmail_message_id in autores_mensagens:
+                autor_id = autores_mensagens.get(gmail_message_id)
 
-                    autor_id_mensagem = autores_mensagens[
-                        gmail_message_id
-                    ]
-
-                elif gmail_message_id == mensagem_original_id:
-
-                    autor_id_mensagem = autor_original_id
-
-                else:
-
-                    autor_id_mensagem = None
-
-                # Recupera o nome somente quando existe um autor registrado.
-                autor_mensagem = recuperar_nome_autor(
-                    autor_id_mensagem
-                )
+                autor_mensagem = recuperar_nome_autor(autor_id)
 
                 mensagens.append({
                     "gmail_message_id": gmail_message_id,
@@ -800,6 +758,14 @@ def consultar_conversas_gmail(projeto_id):
             "conversas": [],
             "erro": str(erro)
         }
+
+
+
+
+
+
+
+
 
 
 @st.cache_resource
@@ -841,48 +807,85 @@ def conectar_gmail():
 
 
 
-def enviar_email(destinatarios: list[str], assunto: str, mensagem: str) -> bool:
+# def enviar_email(destinatarios: list[str], assunto: str, mensagem: str) -> bool:
+#     """
+#     Envia um e-mail em formato HTML utilizando as configurações SMTP
+#     armazenadas em st.secrets.
+
+#     Parâmetros:
+#         destinatarios (list[str]): Lista de endereços de e-mail destinatários.
+#         assunto (str): Assunto do e-mail.
+#         mensagem (str): Conteúdo do e-mail em HTML.
+
+#     Retorno:
+#         bool: True quando o envio é realizado com sucesso; False em caso de erro.
+#     """
+
+#     # Recupera as configurações de acesso ao servidor SMTP.
+#     smtp_server = st.secrets["senhas"]["smtp_server"]
+#     port = st.secrets["senhas"]["port"]
+#     endereco_email = st.secrets["senhas"]["endereco_email"]
+#     senha_email = st.secrets["senhas"]["senha_email"]
+
+#     # Prepara a mensagem de e-mail.
+#     msg = MIMEMultipart()
+#     msg["From"] = formataddr(("Sistema de Gestão de Projetos", endereco_email))
+#     msg["To"] = ", ".join(destinatarios)
+#     msg["Subject"] = assunto
+
+#     msg.attach(MIMEText(mensagem, "html", "utf-8"))
+
+#     # Realiza o envio pelo servidor SMTP.
+#     try:
+#         with smtplib.SMTP(smtp_server, port) as server:
+#             server.starttls()
+#             server.login(endereco_email, senha_email)
+#             server.send_message(msg)
+
+#         return True
+
+#     except Exception as e:
+#         print(f"Erro ao enviar e-mail: {e}")
+#         return False
+
+
+
+
+
+# ###########################################################################################
+
+def enviar_email(
+    corpo_html: str,
+    destinatarios: list[str],
+    assunto: str,
+    nome_remetente: str = "IEB - Seleção de Projetos"
+):
     """
-    Envia um e-mail em formato HTML utilizando as configurações SMTP
-    armazenadas em st.secrets.
-
-    Parâmetros:
-        destinatarios (list[str]): Lista de endereços de e-mail destinatários.
-        assunto (str): Assunto do e-mail.
-        mensagem (str): Conteúdo do e-mail em HTML.
-
-    Retorno:
-        bool: True quando o envio é realizado com sucesso; False em caso de erro.
+    Envia e-mail em HTML usando configurações do st.secrets
     """
 
-    # Recupera as configurações de acesso ao servidor SMTP.
     smtp_server = st.secrets["senhas"]["smtp_server"]
     port = st.secrets["senhas"]["port"]
     endereco_email = st.secrets["senhas"]["endereco_email"]
     senha_email = st.secrets["senhas"]["senha_email"]
 
-    # Prepara a mensagem de e-mail.
     msg = MIMEMultipart()
-    msg["From"] = formataddr(("Sistema de Gestão de Projetos", endereco_email))
+    msg["From"] = formataddr((nome_remetente, endereco_email))
     msg["To"] = ", ".join(destinatarios)
     msg["Subject"] = assunto
 
-    msg.attach(MIMEText(mensagem, "html", "utf-8"))
+    msg.attach(MIMEText(corpo_html, "html"))
 
-    # Realiza o envio pelo servidor SMTP.
     try:
         with smtplib.SMTP(smtp_server, port) as server:
             server.starttls()
             server.login(endereco_email, senha_email)
             server.send_message(msg)
-
         return True
 
     except Exception as e:
         print(f"Erro ao enviar e-mail: {e}")
         return False
-
-
 
 
 
@@ -1002,40 +1005,3 @@ def conectar_mongo_ieb_selecao():
 
 
 
-
-
-
-# ###########################################################################################
-
-def enviar_email(
-    corpo_html: str,
-    destinatarios: list[str],
-    assunto: str,
-    nome_remetente: str = "IEB - Seleção de Projetos"
-):
-    """
-    Envia e-mail em HTML usando configurações do st.secrets
-    """
-
-    smtp_server = st.secrets["senhas"]["smtp_server"]
-    port = st.secrets["senhas"]["port"]
-    endereco_email = st.secrets["senhas"]["endereco_email"]
-    senha_email = st.secrets["senhas"]["senha_email"]
-
-    msg = MIMEMultipart()
-    msg["From"] = formataddr((nome_remetente, endereco_email))
-    msg["To"] = ", ".join(destinatarios)
-    msg["Subject"] = assunto
-
-    msg.attach(MIMEText(corpo_html, "html"))
-
-    try:
-        with smtplib.SMTP(smtp_server, port) as server:
-            server.starttls()
-            server.login(endereco_email, senha_email)
-            server.send_message(msg)
-        return True
-
-    except Exception as e:
-        print(f"Erro ao enviar e-mail: {e}")
-        return False
