@@ -1,5 +1,7 @@
 import streamlit as st
 import pandas as pd
+import re
+import time
 
 from funcoes_auxiliares import (
     conectar_mongo_ieb_selecao,
@@ -69,14 +71,13 @@ col_editais = db["editais"]
 
 
 
-@st.dialog("Enviar mensagem", width="large")
+@st.dialog("Enviar mensagem", width="medium")
 def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
     """
     Envia mensagens individuais para os projetos selecionados
     e registra cada conversa no respectivo documento do MongoDB.
     """
 
-    import re
 
     chave_resultado = "_resultado_envio_mensagem_lote"
 
@@ -110,10 +111,9 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
 
     st.write(", ".join(identificacao_projetos))
 
-    st.divider()
 
     # Formulário de composição da mensagem.
-    with st.form("form_enviar_mensagem_projetos"):
+    with st.form("form_enviar_mensagem_projetos", border=False):
 
         assunto = st.text_input(
             "Assunto",
@@ -165,6 +165,7 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                         text="Preparando o envio..."
                     )
 
+
                     for indice, projeto in enumerate(projetos, start=1):
 
                         codigo = str(
@@ -178,15 +179,14 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
 
                         try:
 
-                            # Recupera o documento e o endereço da organização.
+                            # Recupera o documento do projeto no MongoDB.
                             documento = col_projetos.find_one(
                                 {
                                     "codigo_edital": codigo_edital,
                                     "codigo_recebimento": codigo
                                 },
                                 {
-                                    "_id": 1,
-                                    "E-mail da organização": 1
+                                    "_id": 1
                                 }
                             )
 
@@ -198,10 +198,9 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
 
                             else:
 
+                                # Recupera o endereço de e-mail diretamente da planilha.
                                 destinatario = str(
-                                    documento.get(
-                                        "E-mail da organização", ""
-                                    ) or ""
+                                    projeto.get("E-mail da organização", "") or ""
                                 ).strip()
 
                                 # Valida o endereço de e-mail.
@@ -225,16 +224,18 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                                         autor_id=autor_id
                                     )
 
-                                    if resultado.get("sucesso"):
+                                    # Diferencia o envio do registro no MongoDB.
+                                    if resultado.get("enviado") and resultado.get("registrado"):
 
                                         quantidade_enviados += 1
 
                                     elif resultado.get("enviado"):
 
+                                        quantidade_enviados += 1
+
                                         detalhes_falhas.append(
-                                            f"{identificacao}: e-mail enviado, "
-                                            f"mas não foi possível registrar a conversa. "
-                                            f"{resultado.get('erro', '')}"
+                                            f"{identificacao}: e-mail enviado, mas não foi possível "
+                                            f"registrar a conversa. {resultado.get('erro', '')}"
                                         )
 
                                     else:
@@ -254,7 +255,7 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                         barra_progresso.progress(
                             indice / quantidade_total,
                             text=(
-                                f"Processando projeto {indice} de "
+                                f"Enviando mensagem {indice} de "
                                 f"{quantidade_total}..."
                             )
                         )
@@ -266,14 +267,24 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                     "detalhes": detalhes_falhas
                 }
 
-                # Exibe o resultado final.
-                if quantidade_enviados:
+                # Exibe a confirmação do envio.
+                if quantidade_enviados > 0:
+
+                    texto_confirmacao = (
+                        "Mensagem enviada com sucesso para 1 projeto."
+                        if quantidade_enviados == 1
+                        else (
+                            f"Mensagens enviadas com sucesso para "
+                            f"{quantidade_enviados} projetos."
+                        )
+                    )
 
                     st.toast(
-                        f"{quantidade_enviados} mensagens enviadas com sucesso!",
+                        texto_confirmacao,
                         icon=":material/check_circle:"
                     )
 
+                # Informa a ocorrência de falhas.
                 if detalhes_falhas:
 
                     st.warning(
@@ -283,16 +294,10 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                     for erro in detalhes_falhas:
                         st.write(f"- {erro}")
 
-                elif quantidade_enviados == quantidade_total:
-
-                    st.toast(
-                        "Todos os e-mails foram enviados e registrados!",
-                        icon=":material/check_circle:"
-                    )
+                # Aguarda antes de atualizar a página.
+                time.sleep(3)
 
                 st.rerun()
-
-
 
 
 
@@ -739,7 +744,7 @@ else:
                     modo_interface = st.segmented_control(
                         "Modo de visualização",
                         options=["Filtros", "Selecionar", "Ordenar"],
-                        default="Filtros",
+                        # default=False,
                         key="_modo_selecao_projetos",
                         label_visibility="collapsed"
                     )
@@ -954,8 +959,7 @@ else:
                         if not st.session_state.get(chave_sincronizacao, False):
 
                             with st.spinner(
-                                f"Sincronizando mensagens do projeto "
-                                f"{documento.get('codigo_recebimento', '')}..."
+                                f"Sincronizando mensagens..."
                             ):
 
                                 resultado_sync = sincronizar_conversas_gmail(
