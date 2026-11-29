@@ -66,6 +66,15 @@ col_editais = db["editais"]
 ###########################################################################################################
 
 
+def salvar_valor_filtro(chave_widget, chave_valor):
+    """
+    Mantém os valores dos filtros em chaves independentes dos widgets.
+    """
+    st.session_state[chave_valor] = st.session_state.get(chave_widget, [])
+
+
+
+
 def renderizar_projeto(projeto, indice):
     """Renderiza o container individual de uma proposta recebida."""
 
@@ -439,25 +448,45 @@ else:
 
                 st.write("")
 
+
+
+
+
+
                 # Exibe os filtros e seleção somente para administradores e equipe,
                 # na visualização de todos os projetos.
                 if tipo_usuario in ["admin", "equipe"] and modo_projetos == "todos_projetos":
 
-                    st.segmented_control(
-                        "Modo de visualização",
-                        options=["Filtros", "Selecionar"],
-                        key="_modo_selecao_projetos",
-                        # width="stretch",
-                        label_visibility="collapsed"
-                    )
-
                     # Identifica o edital para manter filtros independentes.
                     codigo_edital_filtro = str(edital.get("codigo_edital", "")).strip()
 
-                    chave_filtro_estagios = f"_filtro_estagios_{codigo_edital_filtro}"
-                    chave_filtro_tags = f"_filtro_tags_{codigo_edital_filtro}"
+                    chave_filtro_estagios = f"_filtro_estagios_valores_{codigo_edital_filtro}"
+                    chave_filtro_tags = f"_filtro_tags_valores_{codigo_edital_filtro}"
 
-                    # Acrescenta Banco às opções, seguindo o comportamento da mudança de estágio.
+                    chave_widget_estagios = f"_filtro_estagios_widget_{codigo_edital_filtro}"
+                    chave_widget_tags = f"_filtro_tags_widget_{codigo_edital_filtro}"
+
+                    # Recupera valores anteriores da implementação dos filtros, quando existentes.
+                    if chave_filtro_estagios not in st.session_state:
+                        st.session_state[chave_filtro_estagios] = st.session_state.get(
+                            f"_filtro_estagios_{codigo_edital_filtro}", []
+                        )
+
+                    if chave_filtro_tags not in st.session_state:
+                        st.session_state[chave_filtro_tags] = st.session_state.get(
+                            f"_filtro_tags_{codigo_edital_filtro}", []
+                        )
+
+                    # Controla a exibição dos filtros e da seleção.
+                    modo_interface = st.segmented_control(
+                        "Modo de visualização",
+                        options=["Filtros", "Selecionar"],
+                        default="Filtros",
+                        key="_modo_selecao_projetos",
+                        label_visibility="collapsed"
+                    )
+
+                    # Prepara as opções de estágios.
                     nomes_estagios_filtro = [
                         estagio.get("nome_estagio", "").strip()
                         for estagio in estagios_filtro
@@ -467,8 +496,19 @@ else:
                     if "Banco" not in nomes_estagios_filtro:
                         nomes_estagios_filtro.append("Banco")
 
-                    # Apresenta os dois filtros somente no modo Filtros.
-                    if st.session_state.get("_modo_selecao_projetos") == "Filtros":
+                    # Exibe os campos somente no modo Filtros.
+                    if modo_interface == "Filtros":
+
+                        # Restaura os valores persistentes nos widgets.
+                        if chave_widget_estagios not in st.session_state:
+                            st.session_state[chave_widget_estagios] = (
+                                st.session_state[chave_filtro_estagios]
+                            )
+
+                        if chave_widget_tags not in st.session_state:
+                            st.session_state[chave_widget_tags] = (
+                                st.session_state[chave_filtro_tags]
+                            )
 
                         col_filtro_estagio, col_filtro_tags = st.columns(2)
 
@@ -476,8 +516,13 @@ else:
                             st.multiselect(
                                 "Filtrar por estágio",
                                 options=nomes_estagios_filtro,
-                                key=chave_filtro_estagios,
-                                placeholder="Todos os estágios"
+                                key=chave_widget_estagios,
+                                placeholder="Todos os estágios",
+                                on_change=salvar_valor_filtro,
+                                args=(
+                                    chave_widget_estagios,
+                                    chave_filtro_estagios
+                                )
                             )
 
                         with col_filtro_tags:
@@ -485,11 +530,16 @@ else:
                                 "Filtrar por tags",
                                 options=list(nomes_tags_filtro.keys()),
                                 format_func=lambda tag_id: nomes_tags_filtro.get(tag_id, tag_id),
-                                key=chave_filtro_tags,
-                                placeholder="Todas as tags"
+                                key=chave_widget_tags,
+                                placeholder="Todas as tags",
+                                on_change=salvar_valor_filtro,
+                                args=(
+                                    chave_widget_tags,
+                                    chave_filtro_tags
+                                )
                             )
 
-                    # Recupera as seleções, inclusive quando os filtros estão ocultos.
+                    # Recupera os valores persistentes, mesmo quando os widgets estão ocultos.
                     estagios_selecionados = st.session_state.get(
                         chave_filtro_estagios, []
                     )
@@ -516,7 +566,7 @@ else:
                             )
                         ].copy()
 
-                    # Exibe a quantidade de projetos somente quando houver filtros ativos.
+                    # Exibe a quantidade de projetos quando houver filtros ativos.
                     if estagios_selecionados or tags_selecionadas:
 
                         quantidade_filtrada = len(df_projetos)
@@ -528,6 +578,9 @@ else:
                         )
 
                         st.write(texto_filtrado)
+
+
+
 
 
 
@@ -564,9 +617,7 @@ else:
                     if tipo_usuario in ["admin", "equipe"] and modo_projetos == "todos_projetos":
 
 
-                        # Inicializa o estado do modo de seleção.
-                        if "_modo_selecao_projetos" not in st.session_state:
-                            st.session_state["_modo_selecao_projetos"] = "Desativado"
+
 
                         # Exibe a confirmação de operações realizadas.
                         mensagem_acao = st.session_state.pop("_mensagem_acao_projetos", None)
