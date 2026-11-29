@@ -625,12 +625,22 @@ else:
             ),
         ],
 
-        # Ver projeto individual
+        # Páginas disponíveis durante a consulta de um projeto individual.
         "ver_projeto": [
             st.Page(
-                "projeto.py",
+                "projeto_visao_geral.py",
                 title="Projeto",
                 icon=":material/description:"
+            ),
+            st.Page(
+                "projeto_anotacoes.py",
+                title="Anotações",
+                icon=":material/edit_note:"
+            ),
+            st.Page(
+                "projeto_mensagens.py",
+                title="Mensagens",
+                icon=":material/mail:"
             ),
             st.Page(
                 "sair.py",
