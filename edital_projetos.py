@@ -110,7 +110,7 @@ def renderizar_projeto(projeto, indice):
 
             st.write(f"Projeto {projeto.get('Nome do projeto', 'Sem código')}")
 
-            # Recupera estágio e tags diretamente do MongoDB.
+            # Recupera estágio, tags e mensagens do projeto.
             documento_projeto = col_projetos.find_one(
                 {
                     "codigo_edital": edital.get("codigo_edital"),
@@ -119,19 +119,16 @@ def renderizar_projeto(projeto, indice):
                 {
                     "_id": 0,
                     "estagio": 1,
-                    "tags": 1
+                    "tags": 1,
+                    "conversas.mensagens": 1
                 }
             ) or {}
 
 
 
-            # with st.container(
-            #     horizontal=True,
-            #     horizontal_alignment="distribute",
-            #     vertical_alignment="center"
-            # ):
 
-            col1, col2 = st.columns([4,1])
+
+            col1, col2 = st.columns([4,3])
 
             with col1:
 
@@ -162,6 +159,20 @@ def renderizar_projeto(projeto, indice):
             with col2:
 
                 with st.container(horizontal=True, horizontal_alignment="right"):
+
+                    # Identifica mensagens externas ainda não lidas.
+                    existe_nova_mensagem = any(
+                        mensagem.get("autor_id") is None
+                        and mensagem.get("lida", False) is False
+                        for conversa in documento_projeto.get("conversas", [])
+                        for mensagem in conversa.get("mensagens", [])
+                    )
+
+                    # Exibe o aviso quando houver mensagens externas não lidas.
+                    if existe_nova_mensagem:
+                        st.markdown(":material/mail: Nova mensagem")
+
+
 
                     # Botão para abrir a página de detalhes do projeto.
                     if st.button(
