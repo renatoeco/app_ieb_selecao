@@ -625,6 +625,7 @@ with tabs[1]:
                         {"_id": edital["_id"]},
                         {"$push": {
                             "estagios": {
+                                "id": uuid.uuid4().hex,
                                 "nome_estagio": nome_estagio.strip(),
                                 "ordem_estagio": ordem_estagio,
                                 "perguntas_estagio": []
@@ -664,7 +665,7 @@ with tabs[1]:
                     # SEGMENTED CONTROL DE AÇÕES 
                     ###################################################################################################
 
-                    key_acao = f"acao_{codigo_edital}_{estagio['ordem_estagio']}"
+                    key_acao = f"acao_{codigo_edital}_{estagio['id']}"
 
                     if key_acao not in st.session_state:
                         st.session_state[key_acao] = "Ver perguntas"
@@ -673,6 +674,7 @@ with tabs[1]:
                     acao = st.segmented_control(
                         "",
                         [
+                            "Editar estágio",
                             "Ver perguntas",
                             "Nova pergunta",
                             "Editar pergunta",
@@ -681,7 +683,7 @@ with tabs[1]:
                             "Distribuir projetos"
                         ],
                         width="stretch",
-                        key=f"acao_{codigo_edital}_{estagio['nome_estagio']}"
+                        key=f"acao_{codigo_edital}_{estagio['id']}"
                     )
 
 
@@ -727,8 +729,8 @@ with tabs[1]:
                     ###################################################################################################
 
                     elif acao == "Editar estágio":
-
-                        base_key = f"{codigo_edital}_{estagio['ordem_estagio']}_estagio"
+                        base_key = f"{codigo_edital}_{estagio['id']}_estagio"
+                        
 
                         novo_nome = st.text_input(
                             "Nome do estágio",
@@ -767,7 +769,7 @@ with tabs[1]:
                                         "estagios.$[e].ordem_estagio": nova_ordem
                                     }},
                                     array_filters=[
-                                        {"e.ordem_estagio": estagio["ordem_estagio"]}
+                                        {"e.id": estagio["id"]}
                                     ]
                                 )
 
@@ -784,7 +786,7 @@ with tabs[1]:
 
                     elif acao == "Nova pergunta":
 
-                        base_key = f"{codigo_edital}_{estagio['ordem_estagio']}_nova"
+                        base_key = f"{codigo_edital}_{estagio['id']}_nova"
 
                         texto = st.text_input(
                             "Texto da pergunta",
@@ -834,7 +836,7 @@ with tabs[1]:
                                         "estagios.$[e].perguntas_estagio": nova
                                     }},
                                     array_filters=[
-                                        {"e.ordem_estagio": estagio["ordem_estagio"]}
+                                        {"e.id": estagio["id"]}
                                     ]
                                 )
 
@@ -864,7 +866,7 @@ with tabs[1]:
                             selecionada = st.selectbox(
                                 "Selecione a pergunta",
                                 list(mapa_perguntas.keys()),
-                                key=f"{codigo_edital}_{estagio['ordem_estagio']}_pergunta_editar"
+                                key=f"{codigo_edital}_{estagio['id']}_pergunta_editar"
                             )
 
                             pergunta_atual = mapa_perguntas[selecionada]
@@ -892,7 +894,7 @@ with tabs[1]:
                                 "Tipo de pergunta",
                                 list(mapa_tipo_inv.values()),
                                 index=list(mapa_tipo_inv.values()).index(tipo_legivel),
-                                key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_tipo"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_tipo"
                             )
 
                             # ------------------------------------------------------
@@ -924,13 +926,13 @@ with tabs[1]:
                                 texto = st.text_area(
                                     label_texto,
                                     value=pergunta_atual.get("pergunta", ""),
-                                    key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_texto_area"
+                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_texto_area"
                                 )
                             else:
                                 texto = st.text_input(
                                     label_texto,
                                     value=pergunta_atual.get("pergunta", ""),
-                                    key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_texto"
+                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_texto"
                                 )
 
                             opcoes = []
@@ -938,7 +940,7 @@ with tabs[1]:
                                 opcoes = st.text_area(
                                     "Opções (uma por linha)",
                                     value="\n".join(pergunta_atual.get("opcoes", [])),
-                                    key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_opcoes"
+                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_opcoes"
                                 ).split("\n")
 
                             st.write("")
@@ -954,7 +956,7 @@ with tabs[1]:
                                 "Salvar alterações",
                                 type="primary",
                                 icon=":material/save:",
-                                key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_salvar"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_salvar"
                             ):
                                 if not texto.strip():
                                     st.error("O texto não pode ficar vazio.")
@@ -981,7 +983,7 @@ with tabs[1]:
                                             "estagios.$[e].perguntas_estagio": perguntas_atualizadas
                                         }},
                                         array_filters=[
-                                            {"e.ordem_estagio": estagio["ordem_estagio"]}
+                                            {"e.id": estagio["id"]}
                                         ]
                                     )
 
@@ -996,7 +998,7 @@ with tabs[1]:
                             if col_excluir.button(
                                 "Excluir pergunta",
                                 icon=":material/delete:",
-                                key=f"{codigo_edital}_{estagio['ordem_estagio']}_{pergunta_atual['ordem']}_excluir"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_excluir"
                             ):
                                 perguntas_filtradas = [
                                     p for p in perguntas if p != pergunta_atual
@@ -1008,7 +1010,7 @@ with tabs[1]:
                                         "estagios.$[e].perguntas_estagio": perguntas_filtradas
                                     }},
                                     array_filters=[
-                                        {"e.ordem_estagio": estagio["ordem_estagio"]}
+                                        {"e.id": estagio["id"]}
                                     ]
                                 )
 
@@ -1026,7 +1028,7 @@ with tabs[1]:
                     # REORDENAR PERGUNTAS
                     ###################################################################################################
 
-                    elif acao == "Reordenar pergunta":
+                    elif acao == "Reordenar perguntas":
 
                         if not perguntas:
                             st.caption("Nenhuma pergunta para reordenar.")
@@ -1040,7 +1042,7 @@ with tabs[1]:
                                 "Salvar nova ordem",
                                 type="primary",
                                 icon=":material/save:",
-                                key=f"{codigo_edital}_{estagio['ordem_estagio']}_reordenar"
+                                key=f"{codigo_edital}_{estagio['id']}_reordenar"
                             ):
                                 novas = []
                                 for i, texto in enumerate(nova_ordem, start=1):
@@ -1054,7 +1056,7 @@ with tabs[1]:
                                         "estagios.$[e].perguntas_estagio": novas
                                     }},
                                     array_filters=[
-                                        {"e.ordem_estagio": estagio["ordem_estagio"]}
+                                        {"e.id": estagio["id"]}
                                     ]
                                 )
 
@@ -1104,11 +1106,11 @@ with tabs[1]:
                                 estagios_pessoa = edital_pessoa.get("estagios", []) if edital_pessoa else []
 
                                 ja_vinculado = any(
-                                    e["nome_estagio"] == estagio["nome_estagio"]
+                                    e.get("id_estagio") == estagio["id"]
                                     for e in estagios_pessoa
                                 )
 
-                                key_checkbox = f"dist_{pessoa_id}_{codigo_edital}_{estagio['nome_estagio']}"
+                                key_checkbox = f"dist_{pessoa_id}_{codigo_edital}_{estagio['id']}"
 
                                 marcado = st.checkbox(
                                     pessoa["nome_completo"],
@@ -1128,7 +1130,7 @@ with tabs[1]:
                                 "Salvar avaliadores(as)",
                                 type="primary",
                                 icon=":material/save:",
-                                key=f"salvar_avaliadores_{codigo_edital}_{estagio['nome_estagio']}"
+                                key=f"salvar_avaliadores_{codigo_edital}_{estagio['id']}"
                             ):
                                 for pessoa_id, dados in selecao_ui.items():
 
@@ -1157,13 +1159,18 @@ with tabs[1]:
                                         db.pessoas.update_one(
                                             {
                                                 "_id": pessoa_mongo_id,
-                                                "editais.codigo_edital": codigo_edital,
-                                                "editais.estagios.nome_estagio": {"$ne": estagio["nome_estagio"]}
+                                                "editais": {
+                                                    "$elemMatch": {
+                                                        "codigo_edital": codigo_edital,
+                                                        "estagios.id_estagio": {"$ne": estagio["id"]}
+                                                    }
+                                                }
                                             },
                                             {"$push": {
                                                 "editais.$.estagios": {
-                                                    "nome_estagio": estagio["nome_estagio"],
-                                                    "projetos": []
+                                                "id_estagio": estagio["id"],
+                                                "nome_estagio": estagio["nome_estagio"],
+                                                "projetos": []
                                                 }
                                             }}
                                         )
@@ -1174,7 +1181,7 @@ with tabs[1]:
                                             {"_id": pessoa_mongo_id},
                                             {"$pull": {
                                                 "editais.$[e].estagios": {
-                                                    "nome_estagio": estagio["nome_estagio"]
+                                                    "id_estagio": estagio["id"]
                                                 }
                                             }},
                                             array_filters=[
@@ -1222,7 +1229,7 @@ with tabs[1]:
                             db.pessoas.find(
                                 {
                                     "editais.codigo_edital": codigo_edital,
-                                    "editais.estagios.nome_estagio": estagio["nome_estagio"]
+                                    "editais.estagios.id_estagio": estagio["id"]
                                 },
                                 {"nome_completo": 1, "editais": 1}
                             )
@@ -1260,7 +1267,7 @@ with tabs[1]:
 
                                     estagio_pessoa = next(
                                         e for e in edital_pessoa["estagios"]
-                                        if e["nome_estagio"] == estagio["nome_estagio"]
+                                        if e.get("id_estagio") == estagio["id"]
                                     )
 
                                     projetos_atual = estagio_pessoa.get("projetos", [])
@@ -1272,7 +1279,7 @@ with tabs[1]:
                                         f"{nome}",
                                         options=lista_projetos,
                                         default=projetos_atual,
-                                        key=f"multi_{pessoa_id}_{estagio['nome_estagio']}"
+                                        key=f"multi_{pessoa_id}_{estagio['id']}"
                                     )
 
                                     # Botão salvar por pessoa
@@ -1280,7 +1287,7 @@ with tabs[1]:
                                         "Salvar",
                                         icon=":material/save:",
                                         # type="tertiary",
-                                        key=f"salvar_proj_{pessoa_id}_{estagio['nome_estagio']}"
+                                        key=f"salvar_proj_{pessoa_id}_{estagio['id']}"
                                     ):
                                         # Atualiza projetos da pessoa
                                         db.pessoas.update_one(
@@ -1290,7 +1297,7 @@ with tabs[1]:
                                             }},
                                             array_filters=[
                                                 {"e.codigo_edital": codigo_edital},
-                                                {"s.nome_estagio": estagio["nome_estagio"]}
+                                                { "s.id_estagio": estagio["id"] }
                                             ]
                                         )
 
