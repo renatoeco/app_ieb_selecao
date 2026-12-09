@@ -1211,15 +1211,26 @@ with tabs[1]:
                         ###################################################################################################
                         # BUSCA TODOS OS PROJETOS DO EDITAL
                         ###################################################################################################
+
                         projetos = list(
                             db.projetos.find(
                                 {"codigo_edital": codigo_edital},
-                                {"codigo_recebimento": 1}
+                                {
+                                    "_id": 1,
+                                    "codigo_recebimento": 1
+                                }
                             )
                         )
 
+                        # Organiza os projetos pelo código de recebimento.
+                        projetos_por_id = {
+                            str(p["_id"]): p["codigo_recebimento"]
+                            for p in projetos
+                        }
+
                         lista_projetos = sorted(
-                            [p["codigo_recebimento"] for p in projetos]
+                            projetos_por_id.keys(),
+                            key=lambda projeto_id: projetos_por_id[projeto_id]
                         )
 
                         ###################################################################################################
@@ -1272,13 +1283,19 @@ with tabs[1]:
 
                                     projetos_atual = estagio_pessoa.get("projetos", [])
 
-                                
 
-                                    # Multiselect
+                                    # Multiselect com IDs como valores e códigos como rótulos.
                                     selecionados = st.multiselect(
                                         f"{nome}",
                                         options=lista_projetos,
-                                        default=projetos_atual,
+                                        default=[
+                                            str(projeto_id)
+                                            for projeto_id in projetos_atual
+                                        ],
+                                        format_func=lambda projeto_id: projetos_por_id.get(
+                                            str(projeto_id),
+                                            str(projeto_id)
+                                        ),
                                         key=f"multi_{pessoa_id}_{estagio['id']}"
                                     )
 
@@ -1304,12 +1321,12 @@ with tabs[1]:
                                         # Placeholder para mensagem temporária
                                         msg = st.empty()
 
-                                        msg.success(
+                                        msg.toast(
                                             f"Projetos salvos para {nome}.",
                                             icon=":material/check:"
                                         )
 
-                                        time.sleep(2)
+                                        time.sleep(3)
                                         msg.empty()
 
 
@@ -1340,13 +1357,13 @@ with tabs[1]:
 
                                 placar_projetos = calcular_placar_projetos(distribuicao_atual)
 
-                                for codigo, total in placar_projetos.items():
+                                for projeto_id, total in placar_projetos.items():
 
-                                    # Sempre cria 2 subcolunas por linha
+                                    # Sempre cria 2 subcolunas por linha.
                                     sub1, sub2 = st.columns([3, 1])
 
-                                    # Código do projeto
-                                    sub1.write(codigo)
+                                    # Código do projeto.
+                                    sub1.write(projetos_por_id.get(projeto_id, projeto_id))
 
                                     # Total de avaliadores
                                     sub2.write(str(total))
