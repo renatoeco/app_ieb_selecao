@@ -672,7 +672,7 @@ else:
                         {"editais": 1}
                     )
 
-                    codigos_projetos = set()
+                    ids_projetos = set()
 
                     if pessoa:
 
@@ -687,13 +687,27 @@ else:
 
                         if edital_pessoa:
 
-                            # Recupera os códigos dos projetos atribuídos em todos os estágios.
+                            # Recupera os IDs dos projetos atribuídos em todos os estágios.
                             for estagio in edital_pessoa.get("estagios", []):
-                                codigos_projetos.update(
-                                    str(codigo).strip()
-                                    for codigo in estagio.get("projetos", [])
-                                    if codigo is not None
+                                ids_projetos.update(
+                                    str(projeto_id).strip()
+                                    for projeto_id in estagio.get("projetos", [])
+                                    if projeto_id is not None
                                 )
+
+                    # Recupera os códigos de recebimento correspondentes aos IDs atribuídos.
+                    codigos_projetos = {
+                        str(documento.get("codigo_recebimento", "")).strip()
+                        for documento in col_projetos.find(
+                            {"codigo_edital": edital.get("codigo_edital")},
+                            {
+                                "_id": 1,
+                                "codigo_recebimento": 1
+                            }
+                        )
+                        if str(documento["_id"]) in ids_projetos
+                        and documento.get("codigo_recebimento") is not None
+                    }
 
                     # Filtra a planilha pelos códigos atribuídos à pessoa.
                     if "codigo_recebimento" in df_propostas.columns:
