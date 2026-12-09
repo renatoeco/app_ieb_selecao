@@ -366,7 +366,7 @@ def renderizar_projeto(projeto, indice):
                 },
                 {
                     "_id": 0,
-                    "estagio": 1,
+                    "id_estagio": 1,
                     "tags": 1,
                     "conversas.mensagens": 1
                 }
@@ -382,11 +382,24 @@ def renderizar_projeto(projeto, indice):
 
                 with st.container(horizontal=True, horizontal_alignment="left"):
 
-                    # Exibe o estágio atual em letras maiúsculas.
-                    estagio = documento_projeto.get("estagio")
 
-                    if estagio:
-                        st.markdown(f"{str(estagio).upper()}")
+                    # Recupera o nome do estágio a partir do ID armazenado no projeto.
+                    id_estagio_projeto = documento_projeto.get("id_estagio")
+
+                    if id_estagio_projeto == "banco":
+                        nome_estagio = "Banco"
+                    else:
+                        nome_estagio = next(
+                            (
+                                item.get("nome_estagio", "").strip()
+                                for item in estagios_filtro
+                                if str(item.get("id")) == str(id_estagio_projeto)
+                            ),
+                            ""
+                        )
+
+                    if nome_estagio:
+                        st.markdown(nome_estagio.upper())
 
                     # Recupera os IDs das tags associadas ao projeto.
                     ids_tags_projeto = {
@@ -579,6 +592,7 @@ else:
         try:
             df_propostas = ler_planilha_google_sheets(id_planilha)
 
+
             # Recupera estágio e tags dos projetos cadastrados no edital.
             documentos_projetos = list(
                 col_projetos.find(
@@ -586,7 +600,7 @@ else:
                     {
                         "_id": 0,
                         "codigo_recebimento": 1,
-                        "estagio": 1,
+                        "id_estagio": 1,
                         "tags": 1
                     }
                 )
@@ -595,7 +609,7 @@ else:
             # Organiza os metadados por código de recebimento.
             metadados_por_codigo = {
                 str(documento.get("codigo_recebimento", "")).strip(): {
-                    "estagio": documento.get("estagio"),
+                    "id_estagio": documento.get("id_estagio"),
                     "tags": [
                         str(tag_id).strip()
                         for tag_id in (documento.get("tags") or [])
@@ -611,7 +625,16 @@ else:
                 .astype(str)
                 .str.strip()
                 .map(
-                    lambda codigo: metadados_por_codigo.get(codigo, {}).get("estagio")
+                    lambda codigo: next(
+                        (
+                            item.get("nome_estagio")
+                            for item in estagios_filtro
+                            if str(item.get("id")) == str(
+                                metadados_por_codigo.get(codigo, {}).get("id_estagio")
+                            )
+                        ),
+                        None
+                    )
                 )
             )
 
@@ -1062,6 +1085,7 @@ else:
                             ]
 
                             estagios_edital.append({
+                                "id": "banco",
                                 "nome_estagio": "Banco",
                                 "ordem_estagio": 999999
                             })
@@ -1223,7 +1247,10 @@ else:
                                                     },
                                                     {
                                                         "$set": {
-                                                            "estagio": nome_estagio
+                                                            "id_estagio": estagio["id"]
+                                                        },
+                                                        "$unset": {
+                                                            "estagio": ""
                                                         }
                                                     }
                                                 )
