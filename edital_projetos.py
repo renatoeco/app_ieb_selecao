@@ -72,7 +72,7 @@ col_editais = db["editais"]
 
 
 @st.dialog("Enviar mensagem", width="medium")
-def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
+def dialog_enviar_mensagem_projetos(projetos, id_edital):
     """
     Envia mensagens individuais para os projetos selecionados
     e registra cada conversa no respectivo documento do MongoDB.
@@ -182,7 +182,7 @@ def dialog_enviar_mensagem_projetos(projetos, codigo_edital):
                             # Recupera o documento do projeto no MongoDB.
                             documento = col_projetos.find_one(
                                 {
-                                    "codigo_edital": codigo_edital,
+                                    "id_edital": str(id_edital),
                                     "codigo_recebimento": codigo
                                 },
                                 {
@@ -361,7 +361,7 @@ def renderizar_projeto(projeto, indice):
             # Recupera estágio, tags e mensagens do projeto.
             documento_projeto = col_projetos.find_one(
                 {
-                    "codigo_edital": edital.get("codigo_edital"),
+                    "id_edital": str(edital["_id"]),
                     "codigo_recebimento": codigo_recebimento
                 },
                 {
@@ -442,6 +442,21 @@ def renderizar_projeto(projeto, indice):
                         icon=":material/visibility:",
                         type="primary"
                     ):
+                        # Recupera o identificador do documento no MongoDB.
+                        documento_mongo = col_projetos.find_one(
+                            {
+                                "id_edital": str(edital["_id"]),
+                                "codigo_recebimento": codigo_recebimento
+                            },
+                            {"_id": 1}
+                        )
+
+                        if documento_mongo:
+                            projeto["_id"] = documento_mongo["_id"]
+                        else:
+                            st.error("Projeto não encontrado no MongoDB.")
+                            st.stop()
+
                         st.session_state["projeto_atual"] = projeto
                         st.session_state["pagina_atual"] = "ver_projeto"
                         st.rerun()
@@ -506,11 +521,14 @@ edital = st.session_state.get("edital_selecionado")
 documento_edital = col_editais.find_one(
     {"codigo_edital": edital.get("codigo_edital")},
     {
-        "_id": 0,
+        "_id": 1,
         "estagios": 1,
         "tags": 1
     }
 ) if edital else {}
+
+if documento_edital and edital:
+    edital["_id"] = documento_edital["_id"]
 
 estagios_filtro = (
     documento_edital.get("estagios", [])
@@ -596,7 +614,7 @@ else:
             # Recupera estágio e tags dos projetos cadastrados no edital.
             documentos_projetos = list(
                 col_projetos.find(
-                    {"codigo_edital": edital.get("codigo_edital")},
+                    {"id_edital": str(edital["_id"])},
                     {
                         "_id": 0,
                         "codigo_recebimento": 1,
@@ -680,7 +698,7 @@ else:
                         edital_pessoa = next(
                             (
                                 item for item in pessoa.get("editais", [])
-                                if item.get("codigo_edital") == edital.get("codigo_edital")
+                                if item.get("id_edital") == str(edital["_id"])
                             ),
                             None
                         )
@@ -699,7 +717,7 @@ else:
                     codigos_projetos = {
                         str(documento.get("codigo_recebimento", "")).strip()
                         for documento in col_projetos.find(
-                            {"codigo_edital": edital.get("codigo_edital")},
+                            {"id_edital": str(edital["_id"])},
                             {
                                 "_id": 1,
                                 "codigo_recebimento": 1
@@ -972,7 +990,7 @@ else:
                     documentos_gmail = list(
                         col_projetos.find(
                             {
-                                "codigo_edital": edital.get("codigo_edital"),
+                                "id_edital": str(edital["_id"]),
                                 "codigo_recebimento": {
                                     "$in": codigos_projetos
                                 }
@@ -1125,7 +1143,7 @@ else:
                             documentos_selecionados = list(
                                 col_projetos.find(
                                     {
-                                        "codigo_edital": edital.get("codigo_edital"),
+                                        "id_edital": str(edital["_id"]),
                                         "codigo_recebimento": {
                                             "$in": codigos_selecionados
                                         }
@@ -1219,7 +1237,7 @@ else:
 
                                         dialog_enviar_mensagem_projetos(
                                             projetos=projetos_selecionados,
-                                            codigo_edital=edital.get("codigo_edital")
+                                            id_edital=edital["_id"]
                                         )
 
 
@@ -1254,7 +1272,7 @@ else:
                                                 # Atualiza somente o estágio dos projetos selecionados.
                                                 resultado = col_projetos.update_many(
                                                     {
-                                                        "codigo_edital": edital.get("codigo_edital"),
+                                                        "id_edital": str(edital["_id"]),
                                                         "codigo_recebimento": {
                                                             "$in": codigos_selecionados
                                                         }
@@ -1345,7 +1363,7 @@ else:
 
                                                     # Identifica os documentos dos projetos selecionados.
                                                     filtro_projetos = {
-                                                        "codigo_edital": edital.get("codigo_edital"),
+                                                        "id_edital": str(edital["_id"]),
                                                         "codigo_recebimento": {
                                                             "$in": codigos_selecionados
                                                         }

@@ -84,8 +84,7 @@ def ler_planilha_google_sheets(id_planilha):
     return df
 
 
-
-def carregar_projetos(df_recebidos_sheet, colecao_projetos, codigo_edital):
+def carregar_projetos(df_recebidos_sheet, colecao_projetos, id_edital):
     """
     Carrega projetos a partir da planilha de recebimento.
     Retorna lista de códigos que foram adicionados.
@@ -95,7 +94,7 @@ def carregar_projetos(df_recebidos_sheet, colecao_projetos, codigo_edital):
     existentes = {
         p["codigo_recebimento"]
         for p in colecao_projetos.find(
-            {"codigo_edital": codigo_edital},
+            {"id_edital": id_edital},
             {"codigo_recebimento": 1}
         )
     }
@@ -116,7 +115,7 @@ def carregar_projetos(df_recebidos_sheet, colecao_projetos, codigo_edital):
         # Insere novo projeto com os dados da organização
         colecao_projetos.insert_one({
             "codigo_recebimento": codigo,
-            "codigo_edital": codigo_edital,
+            "id_edital": id_edital,
             "sigla_organizacao": linha.get("Sigla da organização"),
             "nome_organizacao": linha.get("Nome da organização")
         })
@@ -124,8 +123,6 @@ def carregar_projetos(df_recebidos_sheet, colecao_projetos, codigo_edital):
         adicionados.append(codigo)
 
     return adicionados
-
-
 
 
 
@@ -596,6 +593,7 @@ with tabs[1]:
     else:
         codigo_edital = edital_selecionado_label.split(" - ")[0]
         edital = colecao_editais.find_one({"codigo_edital": codigo_edital})
+        id_edital = str(edital["_id"])
 
         estagios = sorted(
             edital.get("estagios", []),
@@ -1118,7 +1116,7 @@ with tabs[1]:
                                 editais_pessoa = pessoa.get("editais", [])
 
                                 edital_pessoa = next(
-                                    (e for e in editais_pessoa if e["codigo_edital"] == codigo_edital),
+                                    (e for e in editais_pessoa if e["id_edital"] == id_edital),
                                     None
                                 )
 
@@ -1164,11 +1162,11 @@ with tabs[1]:
                                         db.pessoas.update_one(
                                             {
                                                 "_id": pessoa_mongo_id,
-                                                "editais.codigo_edital": {"$ne": codigo_edital}
+                                                "editais.id_edital": {"$ne": id_edital}
                                             },
                                             {"$push": {
                                                 "editais": {
-                                                    "codigo_edital": codigo_edital,
+                                                    "id_edital": id_edital,
                                                     "estagios": []
                                                 }
                                             }}
@@ -1178,18 +1176,14 @@ with tabs[1]:
                                         db.pessoas.update_one(
                                             {
                                                 "_id": pessoa_mongo_id,
-                                                "editais": {
-                                                    "$elemMatch": {
-                                                        "codigo_edital": codigo_edital,
-                                                        "estagios.id_estagio": {"$ne": estagio["id"]}
-                                                    }
-                                                }
+                                                "editais.id_edital": id_edital,
+                                                "editais.estagios.id_estagio": {"$ne": estagio["id"]}
                                             },
                                             {"$push": {
                                                 "editais.$.estagios": {
-                                                "id_estagio": estagio["id"],
-                                                "nome_estagio": estagio["nome_estagio"],
-                                                "projetos": []
+                                                    "id_estagio": estagio["id"],
+                                                    "nome_estagio": estagio["nome_estagio"],
+                                                    "projetos": []
                                                 }
                                             }}
                                         )
@@ -1204,13 +1198,14 @@ with tabs[1]:
                                                 }
                                             }},
                                             array_filters=[
-                                                {"e.codigo_edital": codigo_edital}
+                                                {"e.id_edital": id_edital}
                                             ]
                                         )
 
-                                st.success(
+                                st.toast(
                                     "Avaliadores(as) atualizados com sucesso.",
-                                    icon=":material/check:"
+                                    icon=":material/check:",
+                                    duration=6
                                 )
 
 
@@ -1233,11 +1228,8 @@ with tabs[1]:
 
                         projetos = list(
                             db.projetos.find(
-                                {"codigo_edital": codigo_edital},
-                                {
-                                    "_id": 1,
-                                    "codigo_recebimento": 1
-                                }
+                                {"id_edital": id_edital},
+                                {"codigo_recebimento": 1}
                             )
                         )
 
@@ -1258,7 +1250,7 @@ with tabs[1]:
                         pessoas_estagio = list(
                             db.pessoas.find(
                                 {
-                                    "editais.codigo_edital": codigo_edital,
+                                    "editais.id_edital": id_edital,
                                     "editais.estagios.id_estagio": estagio["id"]
                                 },
                                 {"nome_completo": 1, "editais": 1}
@@ -1292,7 +1284,7 @@ with tabs[1]:
                                     # Busca projetos já atribuídos
                                     edital_pessoa = next(
                                         e for e in pessoa["editais"]
-                                        if e["codigo_edital"] == codigo_edital
+                                        if e["id_edital"] == id_edital
                                     )
 
                                     estagio_pessoa = next(
@@ -1332,8 +1324,8 @@ with tabs[1]:
                                                 "editais.$[e].estagios.$[s].projetos": selecionados
                                             }},
                                             array_filters=[
-                                                {"e.codigo_edital": codigo_edital},
-                                                { "s.id_estagio": estagio["id"] }
+                                                {"e.id_edital": id_edital},
+                                                {"s.id_estagio": estagio["id"]}
                                             ]
                                         )
 
@@ -1433,14 +1425,14 @@ with tabs[2]:
             if f"{e['codigo_edital']} - {e['nome_edital']}" == edital_selecionado_label
         )
 
-        codigo_edital = edital["codigo_edital"]
+        id_edital = str(edital["_id"])
 
         if not edital.get("id_planilha_recebimento"):
             st.caption("Este edital não possui ID de planilha configurado.")
         else:
             # Contagem inicial
             total_inicial = db.projetos.count_documents(
-                {"codigo_edital": codigo_edital}
+                {"id_edital": id_edital}
             )
 
             # Inicializa estados
@@ -1473,7 +1465,7 @@ with tabs[2]:
                     adicionados = carregar_projetos(
                         df_recebidos_sheet,
                         db.projetos,
-                        codigo_edital
+                        id_edital
                     )
 
                     # Atualiza contagem exibida
