@@ -822,6 +822,7 @@ with tabs[1]:
                                 st.error("Informe pelo menos uma opção.")
                             else:
                                 nova = {
+                                    "id": uuid.uuid4().hex,
                                     "ordem": len(perguntas) + 1,
                                     "tipo": tipo,
                                     "pergunta": texto.strip()
@@ -857,19 +858,25 @@ with tabs[1]:
                         if not perguntas:
                             st.caption("Nenhuma pergunta cadastrada.")
                         else:
-                            # Mapa para seleção
+
+                            # Mapa de identificação das perguntas pelo ID
                             mapa_perguntas = {
-                                f"{str(p['ordem'])}. {p['pergunta']}": p
+                                p["id"]: f"{str(p['ordem'])}. {p['pergunta']}"
                                 for p in perguntas
                             }
 
-                            selecionada = st.selectbox(
+                            id_pergunta_selecionada = st.selectbox(
                                 "Selecione a pergunta",
-                                list(mapa_perguntas.keys()),
+                                options=list(mapa_perguntas.keys()),
+                                format_func=lambda pergunta_id: mapa_perguntas[pergunta_id],
                                 key=f"{codigo_edital}_{estagio['id']}_pergunta_editar"
                             )
 
-                            pergunta_atual = mapa_perguntas[selecionada]
+                            pergunta_atual = next(
+                                p for p in perguntas
+                                if p["id"] == id_pergunta_selecionada
+                            )
+
 
                             st.divider()
 
@@ -894,7 +901,7 @@ with tabs[1]:
                                 "Tipo de pergunta",
                                 list(mapa_tipo_inv.values()),
                                 index=list(mapa_tipo_inv.values()).index(tipo_legivel),
-                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_tipo"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_tipo"
                             )
 
                             # ------------------------------------------------------
@@ -932,16 +939,14 @@ with tabs[1]:
                                 texto = st.text_input(
                                     label_texto,
                                     value=pergunta_atual.get("pergunta", ""),
-                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_texto"
+                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_texto"
                                 )
 
-                            opcoes = []
-                            if tipo_db in ["multipla_escolha", "escolha_unica"]:
-                                opcoes = st.text_area(
-                                    "Opções (uma por linha)",
-                                    value="\n".join(pergunta_atual.get("opcoes", [])),
-                                    key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_opcoes"
-                                ).split("\n")
+                            opcoes = st.text_area(
+                                "Opções (uma por linha)",
+                                value="\n".join(pergunta_atual.get("opcoes", [])),
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_opcoes"
+                            ).split("\n")
 
                             st.write("")
 
@@ -956,7 +961,7 @@ with tabs[1]:
                                 "Salvar alterações",
                                 type="primary",
                                 icon=":material/save:",
-                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_salvar"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_salvar"
                             ):
                                 if not texto.strip():
                                     st.error("O texto não pode ficar vazio.")
@@ -964,6 +969,7 @@ with tabs[1]:
                                     st.error("Informe pelo menos uma opção.")
                                 else:
                                     nova = {
+                                        "id": pergunta_atual["id"],
                                         "tipo": tipo_db,
                                         "ordem": pergunta_atual["ordem"],
                                         "pergunta": texto.strip()
@@ -973,7 +979,7 @@ with tabs[1]:
                                         nova["opcoes"] = [o.strip() for o in opcoes if o.strip()]
 
                                     perguntas_atualizadas = [
-                                        nova if p == pergunta_atual else p
+                                        nova if p.get("id") == pergunta_atual["id"] else p
                                         for p in perguntas
                                     ]
 
@@ -998,10 +1004,11 @@ with tabs[1]:
                             if col_excluir.button(
                                 "Excluir pergunta",
                                 icon=":material/delete:",
-                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['ordem']}_excluir"
+                                key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_excluir"
                             ):
                                 perguntas_filtradas = [
-                                    p for p in perguntas if p != pergunta_atual
+                                    p for p in perguntas
+                                    if p.get("id") != pergunta_atual["id"]
                                 ]
 
                                 colecao_editais.update_one(
@@ -1033,8 +1040,13 @@ with tabs[1]:
                         if not perguntas:
                             st.caption("Nenhuma pergunta para reordenar.")
                         else:
+                            mapa_reordenacao = {
+                                f"{p['ordem']}. {p['pergunta']}" + ("\u200b" * indice): p["id"]
+                                for indice, p in enumerate(perguntas)
+                            }
+
                             nova_ordem = sort_items(
-                                items=[p["pergunta"] for p in perguntas],
+                                items=list(mapa_reordenacao.keys()),
                                 direction="vertical"
                             )
 
@@ -1045,8 +1057,14 @@ with tabs[1]:
                                 key=f"{codigo_edital}_{estagio['id']}_reordenar"
                             ):
                                 novas = []
-                                for i, texto in enumerate(nova_ordem, start=1):
-                                    p = next(p for p in perguntas if p["pergunta"] == texto)
+                                for i, item in enumerate(nova_ordem, start=1):
+                                    id_pergunta = mapa_reordenacao[item]
+
+                                    p = next(
+                                        p for p in perguntas
+                                        if p["id"] == id_pergunta
+                                    )
+
                                     p["ordem"] = i
                                     novas.append(p)
 
@@ -1060,9 +1078,10 @@ with tabs[1]:
                                     ]
                                 )
 
-                                st.success(
+                                st.toast(
                                     "Ordem atualizada com sucesso.",
-                                    icon=":material/check:"
+                                    icon=":material/check:",
+                                    duration=6
                                 )
                                 time.sleep(3)
                                 st.rerun()
