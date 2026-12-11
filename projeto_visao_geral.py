@@ -296,6 +296,8 @@ else:
 
                                 st.caption("Nenhuma pergunta cadastrada neste estágio.")
 
+
+                            # Modo edição
                             elif pode_editar:
 
                                 with st.form(
@@ -464,7 +466,7 @@ else:
                                             st.error("Não foi possível salvar as respostas.")
 
 
-
+                            # Modo visualização
                             else:
 
                                 for pergunta in perguntas:

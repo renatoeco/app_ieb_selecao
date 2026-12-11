@@ -177,7 +177,7 @@ def dialog_nova_tag(id_edital):
                 )
 
                 if resultado.matched_count:
-                    st.success(
+                    st.toast(
                         "Tag cadastrada com sucesso.",
                         icon=":material/check:"
                     )

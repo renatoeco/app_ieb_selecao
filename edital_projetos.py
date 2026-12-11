@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import re
 import time
+from bson import ObjectId
 
 from funcoes_auxiliares import (
     conectar_mongo_ieb_selecao,
@@ -705,13 +706,35 @@ else:
 
                         if edital_pessoa:
 
-                            # Recupera os IDs dos projetos atribuídos em todos os estágios.
+                            # Recupera os projetos atribuídos ao usuário no estágio atual de cada projeto.
                             for estagio in edital_pessoa.get("estagios", []):
-                                ids_projetos.update(
-                                    str(projeto_id).strip()
-                                    for projeto_id in estagio.get("projetos", [])
-                                    if projeto_id is not None
-                                )
+
+                                id_estagio_atribuicao = str(
+                                    estagio.get("id_estagio", "")
+                                ).strip()
+
+                                for projeto_id in estagio.get("projetos", []):
+
+                                    if projeto_id is None:
+                                        continue
+
+                                    try:
+                                        documento_projeto = col_projetos.find_one(
+                                            {
+                                                "_id": ObjectId(str(projeto_id)),
+                                                "id_edital": edital_pessoa.get("id_edital"),
+                                                "id_estagio": id_estagio_atribuicao
+                                            },
+                                            {
+                                                "_id": 1
+                                            }
+                                        )
+
+                                        if documento_projeto:
+                                            ids_projetos.add(str(documento_projeto["_id"]))
+
+                                    except Exception:
+                                        continue
 
                     # Recupera os códigos de recebimento correspondentes aos IDs atribuídos.
                     codigos_projetos = {
@@ -767,9 +790,8 @@ else:
 
 
 
-                # Exibe os filtros e seleção somente para administradores e equipe,
-                # na visualização de todos os projetos.
-                if tipo_usuario in ["admin", "equipe"] and modo_projetos == "todos_projetos":
+                # Exibe os filtros, seleção e ordenação para administradores e equipe.
+                if tipo_usuario in ["admin", "equipe"]:
 
                     # Identifica o edital para manter filtros independentes.
                     codigo_edital_filtro = str(edital.get("codigo_edital", "")).strip()
@@ -1033,7 +1055,7 @@ else:
                     # LINHA DE BOTÕES DE AÇÃO
                     # #########################################################################################################
 
-                    if tipo_usuario in ["admin", "equipe"] and modo_projetos == "todos_projetos":
+                    if tipo_usuario in ["admin", "equipe"]:
 
 
 
