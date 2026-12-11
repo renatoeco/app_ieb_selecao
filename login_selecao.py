@@ -629,24 +629,35 @@ else:
         },
 
 
-        # Páginas disponíveis durante a consulta de um edital
-        "ver_projetos": [
-            st.Page(
-                "edital_projetos.py",
-                title="Projetos",
-                icon=":material/folder_open:"
-            ),
-            st.Page(
-                "edital_resultado.py",
-                title="Resultado",
-                icon=":material/emoji_events:"
-            ),
-            st.Page(
-                "sair.py",
-                title="Sair",
-                icon=":material/logout:"
-            ),
-        ],
+        # Páginas disponíveis durante a consulta de um edital.
+        "ver_projetos": {
+
+            "Edital": [
+                st.Page(
+                    "edital_projetos.py",
+                    title="Projetos",
+                    icon=":material/folder_open:"
+                ),
+                st.Page(
+                    "edital_resultado.py",
+                    title="Resultado",
+                    icon=":material/emoji_events:"
+                ),
+            ],
+
+            "Navegação": [
+                st.Page(
+                    voltar_para_home,
+                    title="Voltar para Home",
+                    icon=":material/home:"
+                ),
+                st.Page(
+                    "sair.py",
+                    title="Sair",
+                    icon=":material/logout:"
+                ),
+            ],
+        },
 
 
 
@@ -691,53 +702,6 @@ else:
             ],
 
         },
-
-
-
-
-
-
-        # # Páginas disponíveis durante a consulta de um projeto individual.
-        # "ver_projeto": [
-
-        #     st.Page(
-        #         "projeto_visao_geral.py",
-        #         title="Projeto",
-        #         icon=":material/description:"
-        #     ),
-
-        #     st.Page(
-        #         "projeto_anotacoes.py",
-        #         title="Anotações",
-        #         icon=":material/edit_note:"
-        #     ),
-
-        #     st.Page(
-        #         "projeto_mensagens.py",
-        #         title="Mensagens",
-        #         icon=":material/mail:"
-        #     ),
-
-        #     st.Page(
-        #         voltar_para_edital,
-        #         title="Voltar para o Edital",
-        #         icon=":material/campaign:"
-        #     ),
-
-        #     st.Page(
-        #         voltar_para_home,
-        #         title="Voltar para Home",
-        #         icon=":material/home:"
-        #     ),
-
-
-        #     st.Page(
-        #         "sair.py",
-        #         title="Sair",
-        #         icon=":material/logout:"
-        #     ),
-
-        # ],
 
     }
 
