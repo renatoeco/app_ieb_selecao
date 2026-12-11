@@ -47,55 +47,6 @@ documento_pessoa = col_pessoas.find_one(
 ) if id_usuario else None
 
 
-# SIDEBAR
-
-with st.sidebar:
-
-
-    # Botão para voltar para  Home
-    if st.button(
-        "Voltar para Home",
-        icon=":material/home:",
-        type="secondary",
-        width="stretch"
-    ):
-
-        if tipo_usuario == "admin":
-        
-            st.session_state["pagina_atual"] = "home_admin"
-
-        elif tipo_usuario == "equipe":
-        
-            st.session_state["pagina_atual"] = "home_equipe"
-
-        elif tipo_usuario == "avaliador":
-        
-            st.session_state["pagina_atual"] = "home_avaliador"
-
-        st.session_state.pop("edital_selecionado", None)
-        st.rerun()
-
-
-
-    # Botão de voltar para o Edital
-    if st.button(
-        "Voltar para o Edital", 
-        icon=":material/campaign:",
-        width="stretch"
-        ):
-        st.session_state["pagina_atual"] = "ver_projetos"
-        st.rerun()
-
-
-
-
-
-
-
-
-
-
-
 
 
 

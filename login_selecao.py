@@ -649,47 +649,95 @@ else:
         ],
 
 
+
         # Páginas disponíveis durante a consulta de um projeto individual.
-        "ver_projeto": [
+        "ver_projeto": {
 
-            st.Page(
-                "projeto_visao_geral.py",
-                title="Projeto",
-                icon=":material/description:"
-            ),
+            "Projeto": [
+                st.Page(
+                    "projeto_visao_geral.py",
+                    title="Projeto",
+                    icon=":material/description:"
+                ),
+                st.Page(
+                    "projeto_anotacoes.py",
+                    title="Anotações",
+                    icon=":material/edit_note:"
+                ),
+                st.Page(
+                    "projeto_mensagens.py",
+                    title="Mensagens",
+                    icon=":material/mail:"
+                ),
+            ],
 
-            st.Page(
-                "projeto_anotacoes.py",
-                title="Anotações",
-                icon=":material/edit_note:"
-            ),
+            "Navegação": [
+                st.Page(
+                    voltar_para_edital,
+                    title="Voltar para o Edital",
+                    icon=":material/campaign:"
+                ),
+                st.Page(
+                    voltar_para_home,
+                    title="Voltar para Home",
+                    icon=":material/home:"
+                ),
+                st.Page(
+                    "sair.py",
+                    title="Sair",
+                    icon=":material/logout:"
+                ),
 
-            st.Page(
-                "projeto_mensagens.py",
-                title="Mensagens",
-                icon=":material/mail:"
-            ),
+            ],
 
-            st.Page(
-                voltar_para_edital,
-                title="Voltar para o Edital",
-                icon=":material/campaign:"
-            ),
-
-            st.Page(
-                voltar_para_home,
-                title="Voltar para Home",
-                icon=":material/home:"
-            ),
+        },
 
 
-            st.Page(
-                "sair.py",
-                title="Sair",
-                icon=":material/logout:"
-            ),
 
-        ],
+
+
+
+        # # Páginas disponíveis durante a consulta de um projeto individual.
+        # "ver_projeto": [
+
+        #     st.Page(
+        #         "projeto_visao_geral.py",
+        #         title="Projeto",
+        #         icon=":material/description:"
+        #     ),
+
+        #     st.Page(
+        #         "projeto_anotacoes.py",
+        #         title="Anotações",
+        #         icon=":material/edit_note:"
+        #     ),
+
+        #     st.Page(
+        #         "projeto_mensagens.py",
+        #         title="Mensagens",
+        #         icon=":material/mail:"
+        #     ),
+
+        #     st.Page(
+        #         voltar_para_edital,
+        #         title="Voltar para o Edital",
+        #         icon=":material/campaign:"
+        #     ),
+
+        #     st.Page(
+        #         voltar_para_home,
+        #         title="Voltar para Home",
+        #         icon=":material/home:"
+        #     ),
+
+
+        #     st.Page(
+        #         "sair.py",
+        #         title="Sair",
+        #         icon=":material/logout:"
+        #     ),
+
+        # ],
 
     }
 
