@@ -40,6 +40,29 @@ col_pessoas = db["pessoas"]
 ##############################################################################################################
 
 
+# Funções de navegação entre as áreas do sistema.
+def voltar_para_home():
+
+    paginas_home = {
+        "admin": "home_admin",
+        "equipe": "home_equipe",
+        "avaliador": "home_avaliador"
+    }
+
+    tipo_usuario = st.session_state.get("tipo_usuario", "")
+
+    st.session_state["pagina_atual"] = paginas_home.get(tipo_usuario)
+    st.session_state.pop("edital_selecionado", None)
+
+    st.rerun()
+
+
+def voltar_para_edital():
+
+    st.session_state["pagina_atual"] = "ver_projetos"
+
+    st.rerun()
+
 
 def validar_senha(senha: str) -> bool:
     """Valida se a senha tem pelo menos 8 caracteres, contém letras e números."""
@@ -625,30 +648,48 @@ else:
             ),
         ],
 
+
         # Páginas disponíveis durante a consulta de um projeto individual.
         "ver_projeto": [
+
             st.Page(
                 "projeto_visao_geral.py",
                 title="Projeto",
                 icon=":material/description:"
             ),
+
             st.Page(
                 "projeto_anotacoes.py",
                 title="Anotações",
                 icon=":material/edit_note:"
             ),
+
             st.Page(
                 "projeto_mensagens.py",
                 title="Mensagens",
                 icon=":material/mail:"
             ),
+
+            st.Page(
+                voltar_para_edital,
+                title="Voltar para o Edital",
+                icon=":material/campaign:"
+            ),
+
+            st.Page(
+                voltar_para_home,
+                title="Voltar para Home",
+                icon=":material/home:"
+            ),
+
+
             st.Page(
                 "sair.py",
                 title="Sair",
                 icon=":material/logout:"
             ),
-        ],
 
+        ],
 
     }
 
