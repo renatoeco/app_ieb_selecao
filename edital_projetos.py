@@ -431,7 +431,7 @@ def renderizar_projeto(projeto, indice):
 
                     # Exibe o aviso quando houver mensagens externas não lidas.
                     if existe_nova_mensagem:
-                        st.markdown(":material/mail: Nova mensagem")
+                        st.markdown(":material/mark_email_unread: Nova mensagem")
 
 
 
