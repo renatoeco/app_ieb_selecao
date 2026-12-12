@@ -996,7 +996,8 @@ else:
                             },
                             {
                                 "_id": 1,
-                                "codigo_recebimento": 1
+                                "codigo_recebimento": 1,
+                                "id_estagio": 1
                             }
                         )
                     )
@@ -1417,17 +1418,151 @@ else:
                                                     st.rerun()
 
 
+
                     # #########################################################################################################
-                    # RENDERIZAÇÃO DOS PROJETOS
+                    # RENDERIZAÇÃO DOS PROJETOS POR ESTÁGIO
                     # #########################################################################################################
 
                     st.write("")
 
-                    # Renderiza o container individual de cada proposta.
-                    for indice, projeto in enumerate(propostas):
-                        renderizar_projeto(projeto, indice)
+                    # Relaciona os documentos do MongoDB aos códigos de recebimento.
+                    documentos_por_codigo = {
+                        str(documento.get("codigo_recebimento", "")).strip(): documento
+                        for documento in documentos_gmail
+                    }
+
+                    # Recupera os estágios cadastrados no edital.
+                    estagios_edital = edital.get("estagios", [])
+
+                    # Relaciona os IDs dos estágios aos seus nomes e respectivas ordens.
+                    informacoes_estagios = {
+                        str(estagio.get("id", "")).strip(): {
+                            "nome": estagio.get("nome_estagio", "Sem estágio"),
+                            "ordem": estagio.get("ordem_estagio", 0)
+                        }
+                        for estagio in estagios_edital
+                    }
+
+                    # Agrupa os projetos conforme o estágio atual registrado no MongoDB.
+                    projetos_por_estagio = {}
+
+                    for projeto in propostas:
+
+                        codigo = str(projeto.get("codigo_recebimento", "")).strip()
+
+                        documento = documentos_por_codigo.get(codigo, {})
+
+                        id_estagio = str(documento.get("id_estagio", "")).strip()
+
+                        projetos_por_estagio.setdefault(id_estagio, []).append(projeto)
 
 
+                    # Identifica os estágios que possuem projetos, em ordem decrescente.
+                    ids_estagios_exibicao = sorted(
+                        [
+                            id_estagio
+                            for id_estagio in projetos_por_estagio
+                            if id_estagio.casefold() != "banco"
+                        ],
+                        key=lambda id_estagio: informacoes_estagios.get(
+                            id_estagio,
+                            {}
+                        ).get("ordem", 0),
+                        reverse=True
+                    )
+
+                    # Inclui estágios não cadastrados no edital, exceto Banco.
+                    ids_estagios_exibicao = [
+                        id_estagio
+                        for id_estagio in ids_estagios_exibicao
+                        if id_estagio in informacoes_estagios
+                    ] + [
+                        id_estagio
+                        for id_estagio in ids_estagios_exibicao
+                        if id_estagio not in informacoes_estagios
+                    ]
+
+                    # Inclui Banco sempre na última posição.
+                    if "banco" in projetos_por_estagio:
+                        ids_estagios_exibicao.append("banco")
+
+
+                    # Renderiza cada seção e seus respectivos projetos.
+                    indice_global = 0
+
+                    for id_estagio in ids_estagios_exibicao:
+
+                        # Recupera o nome do estágio.
+                        if id_estagio.casefold() == "banco":
+                            nome_estagio = "Banco"
+                        else:
+                            nome_estagio = informacoes_estagios.get(
+                                id_estagio,
+                                {}
+                            ).get("nome", "Sem estágio")
+
+                        projetos_estagio = projetos_por_estagio[id_estagio]
+
+                        quantidade_projetos = len(projetos_estagio)
+
+                        # Exibe o título e os indicadores do estágio.
+                        st.markdown(f"### {nome_estagio}")
+
+                        # Conta os projetos que possuem respostas registradas no estágio.
+                        projetos_avaliados = 0
+
+                        for projeto in projetos_estagio:
+
+                            codigo = str(projeto.get("codigo_recebimento", "")).strip()
+
+                            documento = col_projetos.find_one(
+                                {
+                                    "id_edital": str(edital["_id"]),
+                                    "codigo_recebimento": codigo,
+                                    "respostas_estagios": {
+                                        "$elemMatch": {
+                                            "id_estagio": id_estagio,
+                                            "respostas": {
+                                                "$elemMatch": {
+                                                    "resposta": {"$nin": ["", None]}
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                {"_id": 1}
+                            )
+
+                            if documento:
+                                projetos_avaliados += 1
+
+                        # O total de projetos na seção representa os que não avançaram.
+                        projetos_nao_avancaram = quantidade_projetos
+
+                        # Exibe os indicadores conforme o tipo de estágio.
+                        if nome_estagio.strip().casefold() == "banco":
+
+                            st.write(
+                                f"{quantidade_projetos} "
+                                f"{'projeto' if quantidade_projetos == 1 else 'projetos'}"
+                            )
+
+                        else:
+
+                            st.write(
+                                f"{projetos_avaliados} "
+                                f"{'projeto avaliado' if projetos_avaliados == 1 else 'projetos avaliados'}"
+                                f" | "
+                                f"{projetos_nao_avancaram} "
+                                f"{'não avançou' if projetos_nao_avancaram == 1 else 'não avançaram'}"
+                            )
+
+                        # Renderiza os projetos mantendo a ordenação previamente selecionada.
+                        for projeto in projetos_estagio:
+
+                            renderizar_projeto(projeto, indice_global)
+
+                            indice_global += 1
 
 
 
