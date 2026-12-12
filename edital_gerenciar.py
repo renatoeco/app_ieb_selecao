@@ -432,16 +432,18 @@ with tabs[2]:
     # Recupera as categorias cadastradas no edital selecionado.
     categorias_cadastradas = edital_selecionado.get("categorias", [])
 
-    # Prepara os dados para exibição no editor.
+    # Prepara os dados para exibição no editor, preservando os identificadores existentes.
     df_categorias = pd.DataFrame(
         [
             {
+                "id_categoria": categoria.get("id_categoria") or uuid.uuid4().hex,
                 "Código da categoria": categoria.get("codigo_categoria", ""),
                 "Nome da categoria": categoria.get("nome_categoria", "")
             }
             for categoria in categorias_cadastradas
         ],
         columns=[
+            "id_categoria",
             "Código da categoria",
             "Nome da categoria"
         ]
@@ -456,6 +458,7 @@ with tabs[2]:
         width="stretch",
         key=f"editor_categorias_{edital_selecionado['_id']}",
         column_config={
+            "id_categoria": None,
             "Código da categoria": st.column_config.TextColumn(
                 "Código da categoria",
                 width="small"
@@ -477,19 +480,30 @@ with tabs[2]:
     ):
 
         # Converte os dados preenchidos para a estrutura do MongoDB.
-        novas_categorias = [
-            {
-                "codigo_categoria": str(linha["Código da categoria"]).strip(),
-                "nome_categoria": str(linha["Nome da categoria"]).strip()
-            }
-            for _, linha in df_categorias_editado.iterrows()
-            if (
-                pd.notna(linha["Código da categoria"])
-                and pd.notna(linha["Nome da categoria"])
-                and str(linha["Código da categoria"]).strip()
-                and str(linha["Nome da categoria"]).strip()
+        novas_categorias = []
+
+        for _, linha in df_categorias_editado.iterrows():
+
+            codigo_categoria = str(linha["Código da categoria"]).strip()
+            nome_categoria = str(linha["Nome da categoria"]).strip()
+
+            # Ignora linhas sem código ou nome.
+            if not codigo_categoria or not nome_categoria:
+                continue
+
+            # Gera um identificador para categorias novas ou sem ID.
+            id_categoria = linha.get("id_categoria")
+
+            if pd.isna(id_categoria) or not str(id_categoria).strip() or str(id_categoria) == "None":
+                id_categoria = uuid.uuid4().hex
+
+            novas_categorias.append(
+                {
+                    "id_categoria": str(id_categoria),
+                    "codigo_categoria": codigo_categoria,
+                    "nome_categoria": nome_categoria
+                }
             )
-        ]
 
         # Atualiza somente a chave de categorias do edital.
         colecao_editais.update_one(
