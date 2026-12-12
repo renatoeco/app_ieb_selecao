@@ -651,6 +651,11 @@ else:
                     icon=":material/emoji_events:"
                 ),
                 st.Page(
+                    "edital_tags.py",
+                    title="Tags",
+                    icon=":material/sell:"
+                ),
+                st.Page(
                     "edital_gerenciar.py",
                     title="Gerenciar",
                     icon=":material/settings:"
