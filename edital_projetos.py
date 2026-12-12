@@ -346,20 +346,18 @@ def renderizar_projeto(projeto, indice):
                     "_id": 0,
                     "id_estagio": 1,
                     "tags": 1,
-                    "conversas.mensagens": 1
+                    "conversas.mensagens": 1,
+                    "categorias": 1
                 }
             ) or {}
 
 
 
 
+            with st.container(horizontal=True, horizontal_alignment="distribute"):
 
-            col1, col2 = st.columns([4,3])
-
-            with col1:
-
+                # Exibe o estágio e as tags do projeto.
                 with st.container(horizontal=True, horizontal_alignment="left"):
-
 
                     # Recupera o nome do estágio a partir do ID armazenado no projeto.
                     id_estagio_projeto = documento_projeto.get("id_estagio")
@@ -395,8 +393,31 @@ def renderizar_projeto(projeto, indice):
                             renderizar_tag_css(tag)
 
 
-            with col2:
 
+
+                # Exibe os códigos das categorias em um container centralizado.
+                with st.container(horizontal=True, horizontal_alignment="center"):
+
+                    # Recupera os IDs das categorias associadas ao projeto.
+                    ids_categorias_projeto = {
+                        str(categoria_id).strip()
+                        for categoria_id in (documento_projeto.get("categorias") or [])
+                        if categoria_id is not None
+                    }
+
+                    # Recupera os códigos das categorias cadastradas no edital.
+                    codigos_categorias = [
+                        categoria.get("codigo_categoria", "").strip()
+                        for categoria in edital.get("categorias", [])
+                        if str(categoria.get("id_categoria", "")).strip() in ids_categorias_projeto
+                        and categoria.get("codigo_categoria", "").strip()
+                    ]
+
+                    # Exibe os códigos separados por barra vertical.
+                    if codigos_categorias:
+                        st.caption(" | ".join(codigos_categorias))
+
+                # Botão de Ver Projeto.
                 with st.container(horizontal=True, horizontal_alignment="right"):
 
                     # Identifica mensagens externas ainda não lidas.
@@ -410,8 +431,6 @@ def renderizar_projeto(projeto, indice):
                     # Exibe o aviso quando houver mensagens externas não lidas.
                     if existe_nova_mensagem:
                         st.markdown(":material/mark_email_unread: Nova mensagem")
-
-
 
                     # Botão para abrir a página de detalhes do projeto.
                     if st.button(
@@ -438,7 +457,6 @@ def renderizar_projeto(projeto, indice):
                         st.session_state["projeto_atual"] = projeto
                         st.session_state["pagina_atual"] = "ver_projeto"
                         st.rerun()
-
 
 
 
@@ -597,7 +615,7 @@ else:
                         "_id": 0,
                         "codigo_recebimento": 1,
                         "id_estagio": 1,
-                        "tags": 1
+                        "tags": 1,
                     }
                 )
             )
@@ -1199,6 +1217,92 @@ else:
 
 
 
+
+
+
+                            ###########################################################################################################
+                            # PREPARAÇÃO DAS CATEGORIAS
+                            ###########################################################################################################
+
+                            # Recupera as categorias atualizadas diretamente do MongoDB.
+                            edital_atualizado = col_editais.find_one(
+                                {"_id": edital["_id"]},
+                                {"categorias": 1}
+                            )
+
+                            categorias_edital = [
+                                categoria for categoria in (edital_atualizado or {}).get("categorias", [])
+                                if str(categoria.get("id_categoria", "")).strip()
+                            ]
+
+                            # Mantém as categorias atualizadas disponíveis para a renderização dos projetos.
+                            edital["categorias"] = categorias_edital
+
+                            ids_categorias_edital = [
+                                str(categoria["id_categoria"]).strip()
+                                for categoria in categorias_edital
+                            ]
+
+                            # Recupera os documentos dos projetos selecionados no MongoDB.
+                            documentos_selecionados_categorias = list(
+                                col_projetos.find(
+                                    {
+                                        "id_edital": str(edital["_id"]),
+                                        "codigo_recebimento": {
+                                            "$in": codigos_selecionados
+                                        }
+                                    },
+                                    {
+                                        "_id": 0,
+                                        "codigo_recebimento": 1,
+                                        "categorias": 1
+                                    }
+                                )
+                            ) if codigos_selecionados else []
+
+                            # Recupera os conjuntos de IDs das categorias de cada projeto.
+                            conjuntos_categorias_projetos = [
+                                {
+                                    str(categoria_id).strip()
+                                    for categoria_id in (projeto.get("categorias") or [])
+                                    if categoria_id is not None
+                                }
+                                for projeto in documentos_selecionados_categorias
+                            ]
+
+                            # Identifica as categorias comuns a todos os projetos selecionados.
+                            if conjuntos_categorias_projetos:
+                                categorias_comuns = set.intersection(*conjuntos_categorias_projetos)
+                            else:
+                                categorias_comuns = set()
+
+                            # Guarda as categorias que estavam comuns antes das alterações no formulário.
+                            categorias_comuns_iniciais = set(categorias_comuns)
+
+                            # Inicializa os checkboxes sempre que a seleção ou as categorias comuns mudarem.
+                            assinatura_selecao_categorias = (
+                                tuple(sorted(codigos_selecionados)),
+                                tuple(sorted(categorias_comuns)),
+                                tuple(sorted(ids_categorias_edital))
+                            )
+
+                            if st.session_state.get("_assinatura_selecao_categorias") != assinatura_selecao_categorias:
+
+                                for categoria_id in ids_categorias_edital:
+
+                                    chave_categoria = f"checkbox_categoria_{categoria_id}"
+
+                                    st.session_state[chave_categoria] = categoria_id in categorias_comuns
+
+                                st.session_state["_assinatura_selecao_categorias"] = assinatura_selecao_categorias
+
+
+
+
+
+
+
+
                             ###########################################################################################################
                             # CONTADOR E POPOVERS DE AÇÕES
                             ###########################################################################################################
@@ -1247,6 +1351,117 @@ else:
                                         )
 
 
+
+
+                                    ###########################################################################################################
+                                    # POPOVER: CATEGORIAS
+                                    ###########################################################################################################
+
+                                    with st.popover(
+                                        "Mudar categorias",
+                                        disabled=quantidade_selecionados == 0
+                                    ):
+                                        if not categorias_edital:
+
+                                            st.caption("Nenhuma categoria cadastrada neste edital.")
+
+                                        else:
+
+                                            with st.form("form_alterar_categorias_projetos"):
+
+                                                # Apresenta o código de cada categoria com o nome disponível no tooltip.
+                                                for categoria in categorias_edital:
+
+                                                    categoria_id = str(categoria["id_categoria"]).strip()
+
+                                                    st.checkbox(
+                                                        categoria.get("codigo_categoria", ""),
+                                                        key=f"checkbox_categoria_{categoria_id}",
+                                                        help=categoria.get("nome_categoria", ""),
+                                                        disabled=quantidade_selecionados == 0
+                                                    )
+
+                                                st.write("")
+
+                                                with st.container(horizontal=True, horizontal_alignment="right"):
+                                                    # Salva as alterações das categorias nos projetos selecionados.
+                                                    salvar_categorias = st.form_submit_button(
+                                                        "Salvar",
+                                                        type="primary",
+                                                        disabled=quantidade_selecionados == 0
+                                                    )
+
+                                                if salvar_categorias:
+
+                                                    # Separa os IDs marcados e desmarcados.
+                                                    ids_categorias_marcadas = [
+                                                        categoria_id
+                                                        for categoria_id in ids_categorias_edital
+                                                        if st.session_state.get(
+                                                            f"checkbox_categoria_{categoria_id}",
+                                                            False
+                                                        )
+                                                    ]
+
+                                                    # Identifica somente as categorias anteriormente comuns que foram desmarcadas.
+                                                    ids_categorias_desmarcadas = [
+                                                        categoria_id
+                                                        for categoria_id in categorias_comuns_iniciais
+                                                        if not st.session_state.get(
+                                                            f"checkbox_categoria_{categoria_id}",
+                                                            False
+                                                        )
+                                                    ]
+
+                                                    # Identifica os documentos dos projetos selecionados.
+                                                    filtro_projetos = {
+                                                        "id_edital": str(edital["_id"]),
+                                                        "codigo_recebimento": {
+                                                            "$in": codigos_selecionados
+                                                        }
+                                                    }
+
+                                                    total_projetos = col_projetos.count_documents(
+                                                        filtro_projetos
+                                                    )
+
+                                                    # Adiciona as categorias marcadas, sem duplicar IDs existentes.
+                                                    if ids_categorias_marcadas:
+
+                                                        col_projetos.update_many(
+                                                            filtro_projetos,
+                                                            {
+                                                                "$addToSet": {
+                                                                    "categorias": {
+                                                                        "$each": ids_categorias_marcadas
+                                                                    }
+                                                                }
+                                                            }
+                                                        )
+
+                                                    # Remove somente as categorias comuns que foram desmarcadas.
+                                                    if ids_categorias_desmarcadas:
+
+                                                        col_projetos.update_many(
+                                                            filtro_projetos,
+                                                            {
+                                                                "$pull": {
+                                                                    "categorias": {
+                                                                        "$in": ids_categorias_desmarcadas
+                                                                    }
+                                                                }
+                                                            }
+                                                        )
+
+                                                    st.session_state["_mensagem_acao_projetos"] = (
+                                                        f"Categorias atualizadas em {total_projetos} projeto(s)."
+                                                    )
+
+                                                    st.session_state["_tipo_mensagem_acao_projetos"] = (
+                                                        "success" if total_projetos > 0 else "warning"
+                                                    )
+
+                                                    st.rerun()
 
 
 
