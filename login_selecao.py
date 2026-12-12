@@ -643,6 +643,11 @@ else:
                     title="Resultado",
                     icon=":material/emoji_events:"
                 ),
+                st.Page(
+                    "edital_gerenciar.py",
+                    title="Gerenciar",
+                    icon=":material/settings:"
+                ),
             ],
 
             "Navegação": [
