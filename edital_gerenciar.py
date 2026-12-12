@@ -165,28 +165,15 @@ if not edital_selecionado:
 codigo_edital = edital_selecionado["codigo_edital"]
 id_edital = str(edital_selecionado["_id"])
 
-# Botão para abrir o dialog de novo edital.
-abrir_dialog = st.button(
-    "Novo Edital",
-    type="secondary",
-    icon=":material/add:",
-    width=200
-)
 
 
 
-
-
-
-# Abre o dialog ao clicar no botão
-if abrir_dialog:
-    dialog_novo_edital()
 
 ###########################################################################################################
 # ABAS PRINCIPAIS
 ###########################################################################################################
 
-tabs = st.tabs(["Gerenciar", "Carregar"])
+tabs = st.tabs(["Gerenciar", "Carregar", "Categorias"])
 
 
 ###########################################################################################################
@@ -346,8 +333,6 @@ with tabs[0]:
 
 
 
-
-
 ###########################################################################################################
 # ABA CARREGAR
 ###########################################################################################################
@@ -435,4 +420,84 @@ with tabs[1]:
 
 
 
+###########################################################################################################
+# ABA CATEGORIAS DE PROJETO
+###########################################################################################################
 
+with tabs[2]:
+
+    # Recupera as categorias cadastradas no edital selecionado.
+    categorias_cadastradas = edital_selecionado.get("categorias", [])
+
+    # Prepara os dados para exibição no editor.
+    df_categorias = pd.DataFrame(
+        [
+            {
+                "Código da categoria": categoria.get("codigo_categoria", ""),
+                "Nome da categoria": categoria.get("nome_categoria", "")
+            }
+            for categoria in categorias_cadastradas
+        ],
+        columns=[
+            "Código da categoria",
+            "Nome da categoria"
+        ]
+    )
+
+    st.write("**Categorias de projeto**")
+
+    df_categorias_editado = st.data_editor(
+        df_categorias,
+        num_rows="dynamic",
+        hide_index=True,
+        width="stretch",
+        key=f"editor_categorias_{edital_selecionado['_id']}",
+        column_config={
+            "Código da categoria": st.column_config.TextColumn(
+                "Código da categoria",
+                width="small"
+            ),
+            "Nome da categoria": st.column_config.TextColumn(
+                "Nome da categoria",
+                width="large"
+            )
+        }
+    )
+
+    st.write("")
+
+    if st.button(
+        "Salvar categorias",
+        type="primary",
+        icon=":material/save:",
+        key=f"salvar_categorias_{edital_selecionado['_id']}"
+    ):
+
+        # Converte os dados preenchidos para a estrutura do MongoDB.
+        novas_categorias = [
+            {
+                "codigo_categoria": str(linha["Código da categoria"]).strip(),
+                "nome_categoria": str(linha["Nome da categoria"]).strip()
+            }
+            for _, linha in df_categorias_editado.iterrows()
+            if (
+                pd.notna(linha["Código da categoria"])
+                and pd.notna(linha["Nome da categoria"])
+                and str(linha["Código da categoria"]).strip()
+                and str(linha["Nome da categoria"]).strip()
+            )
+        ]
+
+        # Atualiza somente a chave de categorias do edital.
+        colecao_editais.update_one(
+            {"_id": edital_selecionado["_id"]},
+            {"$set": {"categorias": novas_categorias}}
+        )
+
+        st.toast(
+            "Categorias salvas com sucesso.",
+            icon=":material/check:"
+        )
+
+        time.sleep(3)
+        st.rerun()
