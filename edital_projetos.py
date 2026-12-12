@@ -1127,9 +1127,14 @@ else:
                             # PREPARAÇÃO DAS TAGS
                             ###########################################################################################################
 
-                            # Recupera as tags cadastradas no edital.
+                            # Recupera as tags atualizadas diretamente do MongoDB.
+                            edital_atualizado = col_editais.find_one(
+                                {"_id": edital["_id"]},
+                                {"tags": 1}
+                            )
+
                             tags_edital = [
-                                tag for tag in edital.get("tags", [])
+                                tag for tag in (edital_atualizado or {}).get("tags", [])
                                 if str(tag.get("id", "")).strip()
                             ]
 
@@ -1177,7 +1182,8 @@ else:
                             # Inicializa os checkboxes sempre que a seleção ou as tags comuns mudarem.
                             assinatura_selecao_tags = (
                                 tuple(sorted(codigos_selecionados)),
-                                tuple(sorted(tags_comuns))
+                                tuple(sorted(tags_comuns)),
+                                tuple(sorted(ids_tags_edital))
                             )
 
                             if st.session_state.get("_assinatura_selecao_tags") != assinatura_selecao_tags:

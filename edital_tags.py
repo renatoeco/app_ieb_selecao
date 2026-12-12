@@ -88,36 +88,36 @@ def dialog_nova_tag(id_edital):
         )
 
 
-
-        if st.button(
-            "Salvar tag",
-            type="primary",
-            icon=":material/save:"
-        ):
-            if not nome_tag.strip():
-                st.error("Informe o nome da tag.")
-            else:
-                tag = {
-                    "id": uuid.uuid4().hex,
-                    "nome": nome_tag.strip(),
-                    "descricao": descricao_tag.strip(),
-                    "cor": cor_tag
-                }
-
-                resultado = colecao_editais.update_one(
-                    {"_id": id_edital},
-                    {"$push": {"tags": tag}}
-                )
-
-                if resultado.matched_count:
-                    st.toast(
-                        "Tag cadastrada com sucesso.",
-                        icon=":material/check:"
-                    )
-                    time.sleep(3)
-                    st.rerun()
+        with st.container(horizontal=True, horizontal_alignment="right"):
+            if st.button(
+                "Salvar tag",
+                type="primary",
+                icon=":material/save:"
+            ):
+                if not nome_tag.strip():
+                    st.error("Informe o nome da tag.")
                 else:
-                    st.error("Não foi possível localizar o edital.")
+                    tag = {
+                        "id": uuid.uuid4().hex,
+                        "nome": nome_tag.strip(),
+                        "descricao": descricao_tag.strip(),
+                        "cor": cor_tag
+                    }
+
+                    resultado = colecao_editais.update_one(
+                        {"_id": id_edital},
+                        {"$push": {"tags": tag}}
+                    )
+
+                    if resultado.matched_count:
+                        st.toast(
+                            "Tag cadastrada com sucesso.",
+                            icon=":material/check:"
+                        )
+                        time.sleep(3)
+                        st.rerun()
+                    else:
+                        st.error("Não foi possível localizar o edital.")
 
     formulario_nova_tag()
 
