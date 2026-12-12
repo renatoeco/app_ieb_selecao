@@ -173,11 +173,11 @@ id_edital = str(edital_selecionado["_id"])
 # ABAS PRINCIPAIS
 ###########################################################################################################
 
-tabs = st.tabs(["Gerenciar", "Carregar", "Categorias"])
+tabs = st.tabs(["Configurar", "Carregar", "Categorias"])
 
 
 ###########################################################################################################
-# ABA GERENCIAR
+# ABA CONFIGURAR
 ###########################################################################################################
 
 with tabs[0]:
@@ -216,13 +216,15 @@ with tabs[0]:
             if id_planilha_atual
             else ""
         )
-
-        with st.form("form_editar_edital", clear_on_submit=False):
+        
+        
+        st.write('')
+        with st.form("form_editar_edital", clear_on_submit=False, border=False):
 
             codigo_edital_edit = st.text_input(
                 "Código do Edital",
                 value=edital_selecionado["codigo_edital"],
-                # disabled=True
+                width=400
             )
 
             nome_edital_edit = st.text_input(
@@ -233,7 +235,8 @@ with tabs[0]:
             valor_edital_edit = st.text_input(
                 "Valor do edital (R$)",
                 value=valor_edital_atual,
-                placeholder="Ex.: 1.234.567,89"
+                placeholder="Ex.: 1.234.567,89",
+                width=250
             )
 
 
