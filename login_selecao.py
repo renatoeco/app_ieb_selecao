@@ -520,11 +520,6 @@ else:
                     title="Editais",
                     icon=":material/campaign:"
                 ),
-                st.Page(
-                    "editais_gerenciar.py",
-                    title="Gerenciar",
-                    icon=":material/settings:"
-                ),
             ],
 
             "Pessoas": [
@@ -566,6 +561,13 @@ else:
 
         "home_equipe": {
 
+            "Editais": [
+                st.Page(
+                    "editais_lista.py",
+                    title="Editais",
+                    icon=":material/campaign:"
+                ),
+            ],
             "Pessoas": [
                 st.Page(
                     "pessoas_equipe.py",
@@ -612,11 +614,11 @@ else:
                     title="Editais",
                     icon=":material/analytics:"
                 ),
-                st.Page(
-                    "editais_gerenciar.py",
-                    title="Gerenciar",
-                    icon=":material/settings:"
-                ),
+                # st.Page(
+                #     "editais_gerenciar.py",
+                #     title="Gerenciar",
+                #     icon=":material/settings:"
+                # ),
             ],
 
             "Sessão": [
@@ -637,6 +639,11 @@ else:
                     "edital_projetos.py",
                     title="Projetos",
                     icon=":material/folder_open:"
+                ),
+                st.Page(
+                    "edital_estagios.py",
+                    title="Estágios",
+                    icon=":material/format_list_numbered:"
                 ),
                 st.Page(
                     "edital_resultado.py",
