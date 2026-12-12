@@ -520,6 +520,11 @@ else:
                     title="Editais",
                     icon=":material/campaign:"
                 ),
+                st.Page(
+                    "editais_novo.py",
+                    title="Novo edital",
+                    icon=":material/add_circle:"
+                ),
             ],
 
             "Pessoas": [
@@ -566,6 +571,11 @@ else:
                     "editais_lista.py",
                     title="Editais",
                     icon=":material/campaign:"
+                ),
+                st.Page(
+                    "editais_novo.py",
+                    title="Novo edital",
+                    icon=":material/add_circle:"
                 ),
             ],
             "Pessoas": [
@@ -614,11 +624,7 @@ else:
                     title="Editais",
                     icon=":material/analytics:"
                 ),
-                # st.Page(
-                #     "editais_gerenciar.py",
-                #     title="Gerenciar",
-                #     icon=":material/settings:"
-                # ),
+
             ],
 
             "Sessão": [
