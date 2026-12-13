@@ -218,17 +218,52 @@ else:
                     key=f"{base_key}_texto"
                 )
 
+                # Tipos de pergunta e respectivas descrições para exibição.
+                mapa_tipos = {
+                    "texto_curto": "Resposta curta",
+                    "texto_longo": "Resposta longa",
+                    "numero": "Número / Nota",
+                    "multipla_escolha": "Múltipla escolha",
+                    "escolha_unica": "Escolha única",
+                    "titulo": "Título",
+                    "subtitulo": "Subtítulo",
+                    "paragrafo": "Parágrafo"
+                }
+
                 tipo = st.selectbox(
                     "Tipo",
-                    [
-                        "texto_curto", "texto_longo", "numero",
-                        "multipla_escolha", "escolha_unica",
-                        "titulo", "subtitulo", "paragrafo"
-                    ],
-                    key=f"{base_key}_tipo"
+                    options=list(mapa_tipos.keys()),
+                    format_func=lambda valor: mapa_tipos[valor],
+                    key=f"{base_key}_tipo",
+                    width=300
                 )
 
+                # Configuração da faixa de notas.
+                nota_minima = None
+                nota_maxima = None
+
+                with st.container(horizontal=True):
+
+                    if tipo == "numero":
+
+                            nota_minima = st.number_input(
+                                "Nota mínima",
+                                value=0,
+                                step=1,
+                                key=f"{base_key}_nota_minima",
+                                width=200
+                            )
+
+                            nota_maxima = st.number_input(
+                                "Nota máxima",
+                                value=10,
+                                step=1,
+                                key=f"{base_key}_nota_maxima",
+                                width=200
+                            )
+
                 opcoes = []
+
                 if tipo in ["multipla_escolha", "escolha_unica"]:
                     opcoes = st.text_area(
                         "Opções (uma por linha)",
@@ -243,8 +278,13 @@ else:
                 ):
                     if not texto.strip():
                         st.error("O texto é obrigatório.")
+
+                    elif tipo == "numero" and nota_maxima < nota_minima:
+                        st.error("A nota máxima não pode ser menor que a nota mínima.")
+
                     elif tipo in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
                         st.error("Informe pelo menos uma opção.")
+
                     else:
                         nova = {
                             "id": uuid.uuid4().hex,
@@ -252,6 +292,12 @@ else:
                             "tipo": tipo,
                             "pergunta": texto.strip()
                         }
+
+                        # Armazena os limites da escala quando a pergunta for numérica.
+                        if tipo == "numero":
+                            nova["nota_minima"] = int(nota_minima)
+                            nova["nota_maxima"] = int(nota_maxima)
+
 
                         if tipo in ["multipla_escolha", "escolha_unica"]:
                             nova["opcoes"] = [o.strip() for o in opcoes if o.strip()]
