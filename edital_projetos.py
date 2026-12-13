@@ -1672,13 +1672,16 @@ else:
                         projetos_por_estagio.setdefault(id_estagio, []).append(projeto)
 
 
-                    # Identifica os estágios que possuem projetos, em ordem decrescente.
-                    ids_estagios_exibicao = sorted(
-                        [
-                            id_estagio
-                            for id_estagio in projetos_por_estagio
-                            if id_estagio.casefold() != "banco"
-                        ],
+
+                    # Identifica os estágios que possuem projetos.
+                    ids_estagios_exibicao = [
+                        id_estagio
+                        for id_estagio in projetos_por_estagio
+                        if id_estagio not in ("", "banco")
+                    ]
+
+                    # Ordena os estágios cadastrados em ordem decrescente.
+                    ids_estagios_exibicao.sort(
                         key=lambda id_estagio: informacoes_estagios.get(
                             id_estagio,
                             {}
@@ -1686,20 +1689,14 @@ else:
                         reverse=True
                     )
 
-                    # Inclui estágios não cadastrados no edital, exceto Banco.
-                    ids_estagios_exibicao = [
-                        id_estagio
-                        for id_estagio in ids_estagios_exibicao
-                        if id_estagio in informacoes_estagios
-                    ] + [
-                        id_estagio
-                        for id_estagio in ids_estagios_exibicao
-                        if id_estagio not in informacoes_estagios
-                    ]
+                    # Prioriza projetos sem estágio.
+                    if "" in projetos_por_estagio:
+                        ids_estagios_exibicao.insert(0, "")
 
                     # Inclui Banco sempre na última posição.
                     if "banco" in projetos_por_estagio:
                         ids_estagios_exibicao.append("banco")
+
 
 
                     # Renderiza cada seção e seus respectivos projetos.
@@ -1708,7 +1705,9 @@ else:
                     for id_estagio in ids_estagios_exibicao:
 
                         # Recupera o nome do estágio.
-                        if id_estagio.casefold() == "banco":
+                        if id_estagio == "":
+                            nome_estagio = "Sem estágio"
+                        elif id_estagio.casefold() == "banco":
                             nome_estagio = "Banco"
                         else:
                             nome_estagio = informacoes_estagios.get(
