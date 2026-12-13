@@ -18,10 +18,396 @@ from uuid import uuid4
 
 
 
+# Renderiza as perguntas dos estágios do edital no sidebar.
+def renderizar_perguntas_estagios_sidebar(
+    documento_edital,
+    documento_projeto,
+    atribuicoes_usuario,
+    col_projetos
+):
+
+    import streamlit as st
+
+    # Identifica o projeto e o edital utilizados na verificação de atribuição.
+    projeto_id = documento_projeto.get("_id")
+    projeto_id_str = str(projeto_id)
+    id_edital = str(documento_edital.get("_id"))
+
+    if not projeto_id:
+        st.sidebar.error("Não foi possível identificar o projeto.")
+        return
+
+    # Organiza os estágios conforme a ordem definida no edital.
+    estagios = sorted(
+        documento_edital.get("estagios", []),
+        key=lambda item: item.get("ordem_estagio", 0)
+    )
+
+    if not estagios:
+        st.sidebar.caption("Nenhum estágio cadastrado no edital.")
+        return
+
+    # Cria uma aba para cada estágio.
+    with st.sidebar:
+
+        abas_estagios = st.tabs(
+            [
+                f":material/description: {estagio.get('nome_estagio', 'Estágio')}"
+                for estagio in estagios
+            ]
+        )
+
+        for aba, estagio in zip(abas_estagios, estagios):
+
+            with aba:
+
+                id_estagio = estagio.get("id")
+
+                # Verifica a atribuição do usuário para o projeto no estágio atual.
+                pode_editar = False
+
+                for edital_usuario in atribuicoes_usuario:
+
+                    if str(edital_usuario.get("id_edital")) != id_edital:
+                        continue
+
+                    for estagio_usuario in edital_usuario.get("estagios", []):
+
+                        if str(estagio_usuario.get("id_estagio")) != str(id_estagio):
+                            continue
+
+                        projetos_atribuidos = [
+                            str(item)
+                            for item in estagio_usuario.get("projetos", [])
+                        ]
+
+                        pode_editar = projeto_id_str in projetos_atribuidos
+                        break
+
+                    break
+
+                # Organiza as perguntas conforme a ordem definida no edital.
+                perguntas = sorted(
+                    estagio.get("perguntas_estagio", []),
+                    key=lambda item: item.get("ordem", 0)
+                )
+
+                # Recupera as respostas registradas para o estágio atual.
+                respostas_estagio = next(
+                    (
+                        item
+                        for item in documento_projeto.get("respostas_estagios", [])
+                        if str(item.get("id_estagio")) == str(id_estagio)
+                    ),
+                    {}
+                )
+
+                # Organiza as respostas pelo identificador da pergunta.
+                respostas_perguntas = {
+                    str(item.get("id_pergunta")): item.get("resposta")
+                    for item in respostas_estagio.get("respostas", [])
+                }
+
+                if not perguntas:
+                    st.caption("Nenhuma pergunta cadastrada neste estágio.")
+                    continue
+
+                # Renderiza os campos conforme o tipo de pergunta.
+                for pergunta in perguntas:
+
+                    id_pergunta = pergunta.get("id")
+                    texto_pergunta = pergunta.get("pergunta", "")
+                    tipo_pergunta = pergunta.get("tipo")
+
+                    if id_pergunta is None:
+                        continue
+
+                    resposta_salva = respostas_perguntas.get(
+                        str(id_pergunta)
+                    )
+
+                    chave_resposta = (
+                        f"resposta_{projeto_id}_{id_estagio}_{id_pergunta}"
+                    )
+
+                    if tipo_pergunta == "texto_curto":
+
+                        st.text_input(
+                            texto_pergunta,
+                            value=(
+                                resposta_salva
+                                if isinstance(resposta_salva, str)
+                                else ""
+                            ),
+                            key=chave_resposta,
+                            disabled=not pode_editar
+                        )
+
+                    elif tipo_pergunta == "texto_longo":
+
+                        st.text_area(
+                            texto_pergunta,
+                            value=(
+                                resposta_salva
+                                if isinstance(resposta_salva, str)
+                                else ""
+                            ),
+                            key=chave_resposta,
+                            disabled=not pode_editar
+                        )
+
+
+                    elif tipo_pergunta == "numero":
+
+                        nota_minima = int(pergunta.get("nota_minima", 0))
+                        nota_maxima = int(pergunta.get("nota_maxima", 10))
+
+                        if nota_maxima < nota_minima:
+                            st.warning(
+                                f"Limites numéricos inválidos: {texto_pergunta}"
+                            )
+                            continue
+
+                        # Gera as opções numéricas com limites inclusivos.
+                        opcoes_numericas = list(
+                            range(nota_minima, nota_maxima + 1)
+                        )
+
+                        # Recupera a resposta existente, quando disponível.
+                        indice_resposta = (
+                            opcoes_numericas.index(resposta_salva)
+                            if (
+                                isinstance(resposta_salva, int)
+                                and not isinstance(resposta_salva, bool)
+                                and resposta_salva in opcoes_numericas
+                            )
+                            else None
+                        )
+
+                        st.selectbox(
+                            f"{texto_pergunta} *",
+                            options=opcoes_numericas,
+                            index=indice_resposta,
+                            placeholder="Selecione uma nota",
+                            width="stretch",
+                            key=f"selectbox_{chave_resposta}",
+                            disabled=not pode_editar
+                        )
 
 
 
+                    elif tipo_pergunta == "multipla_escolha":
 
+                        opcoes = pergunta.get("opcoes", [])
+
+                        st.multiselect(
+                            texto_pergunta,
+                            options=opcoes,
+                            default=(
+                                [
+                                    item
+                                    for item in resposta_salva
+                                    if item in opcoes
+                                ]
+                                if isinstance(resposta_salva, list)
+                                else []
+                            ),
+                            key=chave_resposta,
+                            disabled=not pode_editar
+                        )
+
+                    elif tipo_pergunta == "escolha_unica":
+
+                        opcoes = pergunta.get("opcoes", [])
+
+                        st.radio(
+                            texto_pergunta,
+                            options=opcoes,
+                            index=(
+                                opcoes.index(resposta_salva)
+                                if resposta_salva in opcoes
+                                else None
+                            ),
+                            key=chave_resposta,
+                            disabled=not pode_editar
+                        )
+
+                    elif tipo_pergunta == "titulo":
+
+                        st.title(texto_pergunta)
+
+                    elif tipo_pergunta == "subtitulo":
+
+                        st.subheader(texto_pergunta)
+
+                    elif tipo_pergunta == "paragrafo":
+
+                        st.markdown(texto_pergunta)
+
+
+
+                # Disponibiliza o salvamento somente para estágios atribuídos.
+                if pode_editar:
+
+                    if st.button(
+                        "Salvar respostas",
+                        key=f"salvar_{projeto_id}_{id_estagio}",
+                        type="primary",
+                        icon=":material/save:"
+                    ):
+
+                        try:
+
+                            # Recupera a versão mais recente do projeto.
+                            documento_atual = col_projetos.find_one(
+                                {"_id": projeto_id}
+                            )
+
+                            if documento_atual is None:
+                                st.error(
+                                    "Projeto não encontrado no banco de dados."
+                                )
+                                st.stop()
+
+                            # Recupera as respostas atuais do estágio no banco.
+                            respostas_estagio_atual = next(
+                                (
+                                    item
+                                    for item in documento_atual.get(
+                                        "respostas_estagios", []
+                                    )
+                                    if str(item.get("id_estagio")) == str(id_estagio)
+                                ),
+                                {}
+                            )
+
+                            # Preserva respostas que não são editadas nesta tela.
+                            respostas_existentes = {
+                                str(item.get("id_pergunta")): item.copy()
+                                for item in respostas_estagio_atual.get(
+                                    "respostas", []
+                                )
+                                if item.get("id_pergunta") is not None
+                            }
+
+                            # Atualiza as respostas dos campos editáveis.
+                            respostas_validas = True
+
+                            for pergunta in perguntas:
+
+                                id_pergunta = pergunta.get("id")
+                                tipo_pergunta = pergunta.get("tipo")
+
+                                if (
+                                    id_pergunta is None
+                                    or tipo_pergunta not in (
+                                        "texto_curto",
+                                        "texto_longo",
+                                        "numero",
+                                        "multipla_escolha",
+                                        "escolha_unica"
+                                    )
+                                ):
+                                    continue
+
+                                chave_resposta = (
+                                    f"resposta_{projeto_id}_{id_estagio}_{id_pergunta}"
+                                )
+
+                                # Recupera o valor conforme o tipo de pergunta.
+                                if tipo_pergunta == "numero":
+
+                                    valor_resposta = st.session_state.get(
+                                        f"selectbox_{chave_resposta}"
+                                    )
+
+                                    # Valida o preenchimento das perguntas numéricas.
+                                    if valor_resposta is None:
+                                        st.error(
+                                            f"A pergunta '{pergunta.get('pergunta', '')}' "
+                                            "precisa ser respondida."
+                                        )
+                                        respostas_validas = False
+                                        continue
+
+                                else:
+
+                                    valor_resposta = st.session_state.get(
+                                        chave_resposta
+                                    )
+
+                                resposta_atual = respostas_existentes.get(
+                                    str(id_pergunta),
+                                    {}
+                                ).copy()
+
+                                resposta_atual["id_pergunta"] = id_pergunta
+                                resposta_atual["resposta"] = valor_resposta
+
+                                respostas_existentes[str(id_pergunta)] = (
+                                    resposta_atual
+                                )
+
+                            # Impede a gravação enquanto houver perguntas obrigatórias sem resposta.
+                            if not respostas_validas:
+                                st.stop()
+
+                            novas_respostas = list(
+                                respostas_existentes.values()
+                            )
+
+                            # Atualiza somente o estágio correspondente.
+                            resultado = col_projetos.update_one(
+                                {
+                                    "_id": projeto_id,
+                                    "respostas_estagios.id_estagio": id_estagio
+                                },
+                                {
+                                    "$set": {
+                                        "respostas_estagios.$.respostas": novas_respostas
+                                    }
+                                }
+                            )
+
+                            # Cria o registro caso ainda não exista.
+                            if resultado.matched_count == 0:
+
+                                resultado = col_projetos.update_one(
+                                    {
+                                        "_id": projeto_id,
+                                        "respostas_estagios.id_estagio": {
+                                            "$ne": id_estagio
+                                        }
+                                    },
+                                    {
+                                        "$push": {
+                                            "respostas_estagios": {
+                                                "id_estagio": id_estagio,
+                                                "respostas": novas_respostas
+                                            }
+                                        }
+                                    }
+                                )
+
+                            if resultado.matched_count:
+
+                                st.toast(
+                                    "Respostas salvas com sucesso.",
+                                    icon=":material/check:"
+                                )
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "Não foi possível salvar as respostas."
+                                )
+
+                        except Exception as erro:
+
+                            st.error(
+                                f"Erro ao salvar as respostas: {erro}"
+                            )
 
 
 
@@ -1077,50 +1463,6 @@ def conectar_gmail():
 
     return servico
 
-
-
-
-
-# def enviar_email(destinatarios: list[str], assunto: str, mensagem: str) -> bool:
-#     """
-#     Envia um e-mail em formato HTML utilizando as configurações SMTP
-#     armazenadas em st.secrets.
-
-#     Parâmetros:
-#         destinatarios (list[str]): Lista de endereços de e-mail destinatários.
-#         assunto (str): Assunto do e-mail.
-#         mensagem (str): Conteúdo do e-mail em HTML.
-
-#     Retorno:
-#         bool: True quando o envio é realizado com sucesso; False em caso de erro.
-#     """
-
-#     # Recupera as configurações de acesso ao servidor SMTP.
-#     smtp_server = st.secrets["senhas"]["smtp_server"]
-#     port = st.secrets["senhas"]["port"]
-#     endereco_email = st.secrets["senhas"]["endereco_email"]
-#     senha_email = st.secrets["senhas"]["senha_email"]
-
-#     # Prepara a mensagem de e-mail.
-#     msg = MIMEMultipart()
-#     msg["From"] = formataddr(("Sistema de Gestão de Projetos", endereco_email))
-#     msg["To"] = ", ".join(destinatarios)
-#     msg["Subject"] = assunto
-
-#     msg.attach(MIMEText(mensagem, "html", "utf-8"))
-
-#     # Realiza o envio pelo servidor SMTP.
-#     try:
-#         with smtplib.SMTP(smtp_server, port) as server:
-#             server.starttls()
-#             server.login(endereco_email, senha_email)
-#             server.send_message(msg)
-
-#         return True
-
-#     except Exception as e:
-#         print(f"Erro ao enviar e-mail: {e}")
-#         return False
 
 
 

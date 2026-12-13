@@ -4,7 +4,10 @@ import time
 import uuid
 
 from streamlit_sortables import sort_items
-from funcoes_auxiliares import conectar_mongo_ieb_selecao
+from funcoes_auxiliares import (
+    conectar_mongo_ieb_selecao,
+    renderizar_perguntas_estagios_sidebar
+    )
 
 
 ###########################################################################################################
