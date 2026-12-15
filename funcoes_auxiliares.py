@@ -26,8 +26,6 @@ def renderizar_perguntas_estagios_sidebar(
     col_projetos
 ):
 
-    import streamlit as st
-
     # Identifica o projeto e o edital utilizados na verificação de atribuição.
     projeto_id = documento_projeto.get("_id")
     projeto_id_str = str(projeto_id)
@@ -453,9 +451,6 @@ def atualizar_status_leitura_gmail(projeto_id, thread_id, message_id, lida):
 
 
 
-
-
-
 def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
     """Envia uma resposta aos participantes externos e registra seu identificador."""
 
@@ -662,200 +657,6 @@ def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
 
 
 
-
-# def responder_email_gmail(projeto_id, thread_id, mensagem, autor_id):
-#     """Envia uma resposta e registra seu identificador e autor na conversa."""
-
-#     import base64
-#     from bson import ObjectId
-#     from email.mime.text import MIMEText
-#     from email.utils import getaddresses
-
-#     try:
-#         # Valida os dados da resposta.
-#         if not mensagem.strip():
-#             raise ValueError("A mensagem não pode estar vazia.")
-
-#         if autor_id is None:
-#             raise ValueError("Não foi possível identificar o usuário responsável.")
-
-#         if isinstance(autor_id, str):
-#             autor_id = ObjectId(autor_id)
-
-#         gmail = conectar_gmail()
-
-#         # Recupera a conversa existente no Gmail.
-#         thread = gmail.users().threads().get(
-#             userId="me",
-#             id=thread_id,
-#             format="full"
-#         ).execute()
-
-#         mensagens_thread = thread.get("messages", [])
-
-#         if not mensagens_thread:
-#             raise Exception("A conversa não possui mensagens.")
-
-#         # Identifica a mensagem mais recente.
-#         ultima_mensagem = max(
-#             mensagens_thread,
-#             key=lambda item: int(item.get("internalDate", 0))
-#         )
-
-#         payload = ultima_mensagem.get("payload", {})
-
-#         headers = {
-#             item["name"].lower(): item["value"]
-#             for item in payload.get("headers", [])
-#         }
-
-
-
-
-
-
-
-#         # Recupera o endereço da conta institucional.
-#         perfil = gmail.users().getProfile(
-#             userId="me"
-#         ).execute()
-
-#         email_proprio = perfil.get("emailAddress", "").strip().lower()
-
-
-
-#         # Identifica todos os participantes externos da conversa.
-#         participantes = set()
-
-#         for mensagem_gmail in mensagens_thread:
-
-#             headers_mensagem = {
-#                 item["name"].lower(): item["value"]
-#                 for item in mensagem_gmail.get("payload", {}).get("headers", [])
-#             }
-
-#             campos = [
-#                 headers_mensagem.get("from", ""),
-#                 headers_mensagem.get("to", ""),
-#                 headers_mensagem.get("cc", ""),
-#                 headers_mensagem.get("reply-to", "")
-#             ]
-
-#             for _, endereco in getaddresses(campos):
-
-#                 endereco = endereco.strip().lower()
-
-#                 if endereco and endereco != email_proprio:
-#                     participantes.add(endereco)
-
-#         destinatarios = sorted(participantes)
-
-
-
-#         if not destinatarios:
-#             raise Exception(
-#                 "Não foram encontrados participantes externos na conversa."
-#             )
-
-#         # Preserva o assunto e os cabeçalhos da conversa original.
-#         assunto_original = headers.get("subject", "")
-
-#         assunto_resposta = (
-#             assunto_original
-#             if assunto_original.lower().startswith("re:")
-#             else f"Re: {assunto_original}"
-#         )
-
-#         message_id_original = headers.get("message-id", "")
-#         referencias = headers.get("references", "").strip()
-
-#         if message_id_original and message_id_original not in referencias:
-#             referencias = f"{referencias} {message_id_original}".strip()
-
-#         # Monta e envia a resposta vinculada à conversa.
-#         email = MIMEText(mensagem, "plain", "utf-8")
-#         email["To"] = ", ".join(destinatarios)
-#         email["Subject"] = assunto_resposta
-
-#         if message_id_original:
-#             email["In-Reply-To"] = message_id_original
-
-#         if referencias:
-#             email["References"] = referencias
-
-#         mensagem_codificada = base64.urlsafe_b64encode(
-#             email.as_bytes()
-#         ).decode("utf-8")
-
-#         resposta = gmail.users().messages().send(
-#             userId="me",
-#             body={
-#                 "raw": mensagem_codificada,
-#                 "threadId": thread_id
-#             }
-#         ).execute()
-
-#         novo_message_id = resposta.get("id")
-
-#         if not novo_message_id:
-#             raise Exception("O Gmail não retornou o identificador da mensagem.")
-
-#     except Exception as erro:
-#         return {
-#             "sucesso": False,
-#             "enviado": False,
-#             "registrado": False,
-#             "erro": str(erro)
-#         }
-
-#     try:
-#         # Registra a resposta na conversa correspondente do projeto.
-#         db_ieb_selecao = conectar_mongo_ieb_selecao()
-#         col_projetos = db_ieb_selecao["projetos"]
-
-#         resultado = col_projetos.update_one(
-#             {
-#                 "_id": projeto_id,
-#                 "conversas.gmail_thread_id": thread_id
-#             },
-#             {
-#                 "$push": {
-#                     "conversas.$.mensagens": {
-#                         "id": novo_message_id,
-#                         "autor_id": autor_id
-#                     }
-#                 }
-#             }
-#         )
-
-#         if resultado.matched_count == 0:
-#             return {
-#                 "sucesso": False,
-#                 "enviado": True,
-#                 "registrado": False,
-#                 "erro": "A resposta foi enviada, mas a conversa não foi encontrada no MongoDB."
-#             }
-
-#         return {
-#             "sucesso": True,
-#             "enviado": True,
-#             "registrado": True,
-#             "gmail_thread_id": thread_id,
-#             "gmail_message_id": novo_message_id
-#         }
-
-#     except Exception as erro:
-#         return {
-#             "sucesso": False,
-#             "enviado": True,
-#             "registrado": False,
-#             "gmail_thread_id": thread_id,
-#             "gmail_message_id": novo_message_id,
-#             "erro": str(erro)
-#         }
-
-
-
 def extrair_anexos_gmail(payload):
     """Identifica os anexos presentes na estrutura de uma mensagem Gmail."""
 
@@ -882,8 +683,6 @@ def extrair_anexos_gmail(payload):
     percorrer_partes(payload)
 
     return anexos
-
-
 
 
 
@@ -919,9 +718,6 @@ def recuperar_anexo_gmail(message_id, attachment_id):
             "arquivo": None,
             "erro": str(erro)
         }
-
-
-
 
 
 
@@ -965,8 +761,6 @@ def remover_historico_resposta(texto):
         linhas_limpas.append(linha)
 
     return "\n".join(linhas_limpas).strip()
-
-
 
 
 
@@ -1087,7 +881,6 @@ def sincronizar_conversas_gmail(projeto_id):
             "mensagens_novas": 0,
             "erros": [str(erro)]
         }
-
 
 
 
@@ -1216,10 +1009,6 @@ def enviar_email_gmail(
             "gmail_message_id": message_id,
             "erro": str(erro)
         }
-
-
-
-
 
 
 
@@ -1421,13 +1210,6 @@ def consultar_conversas_gmail(projeto_id):
 
 
 
-
-
-
-
-
-
-
 @st.cache_resource
 def conectar_gmail():
     """Estabelece a conexão autenticada com a API Gmail."""
@@ -1465,11 +1247,6 @@ def conectar_gmail():
 
 
 
-
-
-
-# ###########################################################################################
-
 def enviar_email(
     corpo_html: str,
     destinatarios: list[str],
@@ -1505,11 +1282,6 @@ def enviar_email(
 
 
 
-
-
-
-
-
 def renderizar_tag_css(tag):
     """Renderiza uma tag individual com sua cor cadastrada."""
 
@@ -1536,23 +1308,20 @@ def renderizar_tag_css(tag):
 
 
 
-
-
 def configurar_containers_cinza():
     """
     Configura o arredondamento e o espaçamento interno dos containers.
     """
 
+
     st.markdown("""
         <style>
-            /* Containers personalizados */
-            div[data-testid="stVerticalBlock"][class*="st-key-container_cinza"] {
-                border-radius: 0.5rem !important;
-                padding: 1rem !important;
+            /* Espaçamento interno dos containers personalizados */
+            div[class*="st-key-container_cinza"] {
+                padding: 40px !important;
                 box-sizing: border-box;
+                border-radius: 1rem !important;
                 box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.1);
-                # box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.1), 0 6px 20px 0 rgba(0, 0, 0, 0.1);
-
             }
         </style>
     """, unsafe_allow_html=True)
