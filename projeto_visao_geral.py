@@ -72,10 +72,6 @@ projeto = st.session_state.get("projeto_atual")
 
 
 
-
-
-
-
 if not projeto:
 
     st.warning("Nenhum projeto foi selecionado.")
