@@ -14,7 +14,8 @@ from funcoes_auxiliares import (
     enviar_email_gmail,
     responder_email_gmail,
     atualizar_status_leitura_gmail,
-    conectar_gmail
+    conectar_gmail,
+    renderizar_perguntas_estagios_sidebar
 )
 
 
@@ -23,7 +24,10 @@ from funcoes_auxiliares import (
 ###########################################################################################################
 
 db_ieb_selecao = conectar_mongo_ieb_selecao()
+
 col_projetos = db_ieb_selecao["projetos"]
+col_pessoas = db_ieb_selecao["pessoas"]
+col_editais = db_ieb_selecao["editais"]
 
 
 ###########################################################################################################
@@ -46,34 +50,7 @@ if isinstance(id_usuario, str):
 tipo_usuario = st.session_state.get("tipo_usuario", "")
 
 
-with st.sidebar:
 
-    if st.button(
-        "Voltar para Home",
-        icon=":material/home:",
-        type="secondary",
-        width="stretch"
-    ):
-
-        if tipo_usuario == "admin":
-            st.session_state["pagina_atual"] = "home_admin"
-
-        elif tipo_usuario == "equipe":
-            st.session_state["pagina_atual"] = "home_equipe"
-
-        elif tipo_usuario == "avaliador":
-            st.session_state["pagina_atual"] = "home_avaliador"
-
-        st.session_state.pop("edital_selecionado", None)
-        st.rerun()
-
-    if st.button(
-        "Voltar para o Edital",
-        icon=":material/campaign:",
-        width="stretch"
-    ):
-        st.session_state["pagina_atual"] = "ver_projetos"
-        st.rerun()
 
 
 ###########################################################################################################
@@ -285,10 +262,9 @@ else:
 
     else:
 
-        # Localiza o documento no MongoDB utilizando o código de recebimento.
+        # Recupera o documento completo do projeto.
         documento_mongo = col_projetos.find_one(
-            {"codigo_recebimento": codigo_recebimento},
-            {"_id": 1}
+            {"codigo_recebimento": codigo_recebimento}
         )
 
         if not documento_mongo:
@@ -298,6 +274,29 @@ else:
         else:
 
             projeto_id = documento_mongo["_id"]
+
+
+            # Recupera o edital relacionado ao projeto.
+            id_edital = documento_mongo.get("id_edital")
+
+            if isinstance(id_edital, str):
+                id_edital = ObjectId(id_edital)
+
+            documento_edital = (
+                col_editais.find_one({"_id": id_edital})
+                if id_edital else None
+            )
+
+            # Recupera os dados da pessoa responsável pela avaliação.
+            documento_pessoa = (
+                col_pessoas.find_one({"_id": id_usuario})
+                if id_usuario else None
+            )
+
+
+
+
+
 
             ###########################################################################################################
             # IDENTIFICAÇÃO DO PROJETO
@@ -327,6 +326,29 @@ else:
                 st.write(f"**{nome_projeto}**")
 
             st.write('')
+
+
+
+
+            ###########################################################################################################
+            # FORMULÁRIOS DE AVALIAÇÃO
+            ###########################################################################################################
+
+            # Renderiza os formulários conforme as atribuições do usuário.
+            renderizar_perguntas_estagios_sidebar(
+                documento_edital=documento_edital,
+                documento_projeto=documento_mongo,
+                atribuicoes_usuario=(
+                    documento_pessoa.get("editais", [])
+                    if documento_pessoa else []
+                ),
+                col_projetos=col_projetos
+            )
+
+
+
+
+
 
             ###########################################################################################################
             # ENVIO DE NOVA MENSAGEM
@@ -385,7 +407,7 @@ else:
 
             elif not resultado_consulta["conversas"]:
 
-                st.info(
+                st.caption(
                     "Este projeto ainda não possui conversas registradas."
                 )
 
