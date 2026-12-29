@@ -451,7 +451,8 @@ def renderizar_projeto(projeto, indice):
                         if documento_mongo:
                             projeto["_id"] = documento_mongo["_id"]
                         else:
-                            st.error("Projeto não encontrado no MongoDB.")
+                            st.error("Projeto não encontrado no MongoDB. Atualize a base de projetos. Acesse o menu 'Gerenciar', aba 'Carregar' e clique em 'Atualizar projetos'.")
+
                             st.stop()
 
                         st.session_state["projeto_atual"] = projeto

@@ -105,7 +105,7 @@ else:
 
         if not documento_mongo:
 
-            st.error("Projeto não encontrado no MongoDB.")
+            st.error("Projeto não encontrado no MongoDB. Atualize a base de projetos. No edital, acesse o menu 'Gerenciar', aba 'Carregar' e clique em 'Atualizar projetos'.")
 
         else:
 
@@ -197,6 +197,8 @@ else:
 
             if nome_projeto:
                 st.write(f"**{nome_projeto}**")
+
+            
 
 
 
