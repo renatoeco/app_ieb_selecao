@@ -183,7 +183,7 @@ else:
             st.markdown(
                 f"""
                 <h2>
-                    <span style="color: #1e5aa6;">{codigo}</span> {sigla}
+                    <span style="color: #1e5aa6;">{codigo}</span> - {sigla}
                 </h2>
                 """,
                 unsafe_allow_html=True
@@ -198,7 +198,19 @@ else:
             if nome_projeto:
                 st.write(f"**{nome_projeto}**")
 
-            
+
+            # Recupera e organiza os códigos das categorias do projeto.
+            categorias = projeto.get("Categoria", "")
+
+            if categorias:
+                codigos_categorias = [
+                    categoria.strip()
+                    for categoria in str(categorias).splitlines()
+                    if categoria.strip()
+                ]
+
+                if codigos_categorias:
+                    st.write(" | ".join(codigos_categorias))
 
 
 
