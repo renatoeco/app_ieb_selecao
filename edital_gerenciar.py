@@ -419,7 +419,6 @@ with tabs[1]:
                 "projetos cadastrados neste edital.**"
             )
 
-            st.caption("Clique no botão acima para buscar novos projetos na planilha de recebimento.")
 
 
 
