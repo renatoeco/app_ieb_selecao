@@ -95,7 +95,6 @@ st.header("Editais")
 editais = list(
     colecao_editais.find(
         {},
-        {"_id": 0}
     ).sort("data_lancamento", -1)
 )
 
@@ -230,7 +229,6 @@ else:
                 if st.button(
                     "Ver projetos",
                     key=f"ver_projetos_{edital.get('codigo_edital', 'sem_codigo')}",
-                    # width=200,
                     type="primary"
                 ):
                     st.session_state["edital_selecionado"] = edital

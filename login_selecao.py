@@ -666,6 +666,11 @@ else:
                     title="Gerenciar",
                     icon=":material/settings:"
                 ),
+                st.Page(
+                    "edital_estatisticas.py",
+                    title="Estatísticas",
+                    icon=":material/analytics:"
+                ),
             ],
 
             "Navegação": [
@@ -777,9 +782,6 @@ else:
 
         elif st.session_state.pagina_atual == "ver_projeto":
             pages = pags_por_tipo["ver_projeto"]
-
-
-
 
 
     # ROTEAMENTO DO AVALIADOR

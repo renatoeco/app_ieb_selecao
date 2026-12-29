@@ -10,7 +10,8 @@ from funcoes_auxiliares import (
     configurar_containers_cinza,
     renderizar_tag_css,
     enviar_email_gmail,
-    sincronizar_conversas_gmail
+    sincronizar_conversas_gmail,
+    ler_planilha_google_sheets
 )
 
 from google.oauth2.service_account import Credentials
@@ -462,39 +463,39 @@ def renderizar_projeto(projeto, indice):
 
 
 
-@st.cache_data()
-def ler_planilha_google_sheets(id_planilha):
-    """Lê os dados de uma planilha Google Sheets e retorna um DataFrame."""
+# @st.cache_data()
+# def ler_planilha_google_sheets(id_planilha):
+#     """Lê os dados de uma planilha Google Sheets e retorna um DataFrame."""
 
-    # Configura as credenciais de acesso à API do Google Sheets.
-    scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
+#     # Configura as credenciais de acesso à API do Google Sheets.
+#     scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 
-    credenciais = Credentials.from_service_account_info(
-        st.secrets["gcp_service_account"],
-        scopes=scopes
-    )
+#     credenciais = Credentials.from_service_account_info(
+#         st.secrets["gcp_service_account"],
+#         scopes=scopes
+#     )
 
-    # Estabelece a conexão com a API.
-    service = build("sheets", "v4", credentials=credenciais)
+#     # Estabelece a conexão com a API.
+#     service = build("sheets", "v4", credentials=credenciais)
 
-    # Recupera os dados da planilha.
-    resultado = service.spreadsheets().values().get(
-        spreadsheetId=id_planilha,
-        range="A:ZZ"
-    ).execute()
+#     # Recupera os dados da planilha.
+#     resultado = service.spreadsheets().values().get(
+#         spreadsheetId=id_planilha,
+#         range="A:ZZ"
+#     ).execute()
 
-    valores = resultado.get("values", [])
+#     valores = resultado.get("values", [])
 
-    if not valores:
-        return pd.DataFrame()
+#     if not valores:
+#         return pd.DataFrame()
 
-    # Utiliza a primeira linha como cabeçalho.
-    df = pd.DataFrame(
-        valores[1:],
-        columns=valores[0]
-    )
+#     # Utiliza a primeira linha como cabeçalho.
+#     df = pd.DataFrame(
+#         valores[1:],
+#         columns=valores[0]
+#     )
 
-    return df
+#     return df
 
 
 

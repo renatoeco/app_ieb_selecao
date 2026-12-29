@@ -205,6 +205,21 @@ with tabs[0]:
             else None
         )
 
+
+
+        # Recupera o número de propostas esperadas, considerando zero como padrão.
+        nro_propostas_esperadas_atual = int(
+            edital_selecionado.get("nro_propostas_esperadas") or 0
+        )
+
+        nro_propostas_esperadas_atual = (
+            int(nro_propostas_esperadas_atual)
+            if nro_propostas_esperadas_atual is not None
+            else None
+        )
+
+
+
         # Recupera o ID da planilha salvo no banco de dados
         id_planilha_atual = edital_selecionado.get(
             "id_planilha_recebimento", ""
@@ -240,7 +255,7 @@ with tabs[0]:
             )
 
 
-            col1, col2 = st.columns(2)
+            col1, col2, col3 = st.columns(3)
 
             # Data de lançamento do edital
             data_lancamento_edit = col1.date_input(
@@ -255,6 +270,15 @@ with tabs[0]:
                 value=data_encerramento,
                 format="DD/MM/YYYY"
             )
+
+            # Número de propostas esperadas
+            nro_propostas_esperadas_edit = col3.number_input(
+                "Número de propostas esperadas",
+                min_value=0,
+                step=1,
+                value=nro_propostas_esperadas_atual,
+            )
+
 
 
 
@@ -316,12 +340,13 @@ with tabs[0]:
                                         "id_planilha_recebimento": (
                                             id_planilha_recebimento_edit
                                         ),
-                                        "valor_edital": float(valor_edital)
+                                        "valor_edital": float(valor_edital),
+                                        "nro_propostas_esperadas": int(nro_propostas_esperadas_edit),
                                     }
                                 }
                             )
 
-                            st.success(
+                            st.toast(
                                 "Edital atualizado com sucesso.",
                                 icon=":material/check:"
                             )

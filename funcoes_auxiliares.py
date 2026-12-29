@@ -1,9 +1,13 @@
 import streamlit as st
 from pymongo import MongoClient
 import re
+import pandas as pd
 
 from email.utils import formataddr
 
+# Acessar google sheets
+from google.oauth2.service_account import Credentials
+from googleapiclient.discovery import build
 
 # Envio de e-mail
 import smtplib
@@ -1388,5 +1392,40 @@ def conectar_mongo_ieb_selecao():
     return db_ieb_selecao
 
 
+
+
+@st.cache_data()
+def ler_planilha_google_sheets(id_planilha):
+    """Lê os dados de uma planilha Google Sheets e retorna um DataFrame."""
+
+    # Configura as credenciais de acesso à API do Google Sheets.
+    scopes = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
+
+    credenciais = Credentials.from_service_account_info(
+        st.secrets["gcp_service_account"],
+        scopes=scopes
+    )
+
+    # Estabelece a conexão com a API.
+    service = build("sheets", "v4", credentials=credenciais)
+
+    # Recupera os dados da planilha.
+    resultado = service.spreadsheets().values().get(
+        spreadsheetId=id_planilha,
+        range="A:ZZ"
+    ).execute()
+
+    valores = resultado.get("values", [])
+
+    if not valores:
+        return pd.DataFrame()
+
+    # Utiliza a primeira linha como cabeçalho.
+    df = pd.DataFrame(
+        valores[1:],
+        columns=valores[0]
+    )
+
+    return df
 
 
