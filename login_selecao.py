@@ -323,7 +323,7 @@ def login():
     # ##############################################################################################################
 
     # Carrega a imagem de fundo
-    with open("images/imagem_login_hero.jpeg", "rb") as arquivo:
+    with open("images/img_login_veredas_selecao_tratada.png", "rb") as arquivo:
         imagem_base64 = base64.b64encode(arquivo.read()).decode("utf-8")
 
     # Identificador e CSS exclusivos da tela de login
