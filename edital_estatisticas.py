@@ -195,6 +195,22 @@ if not df.empty and "Submission Date" in df.columns:
             tickformat="%d/%m/%Y"
         )
 
+        # Define o início do eixo X como a data de lançamento do edital.
+        data_lancamento = pd.to_datetime(
+            edital.get("data_lancamento"),
+            format="%d/%m/%Y",
+            errors="coerce"
+        )
+
+        if pd.notna(data_lancamento):
+            fig.update_xaxes(
+                range=[
+                    data_lancamento,
+                    propostas_dia["data"].max()
+                ],
+                tickformat="%d/%m/%Y"
+            )
+
         fig.update_yaxes(
             rangemode="tozero",
             dtick=1
