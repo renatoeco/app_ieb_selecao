@@ -1,9 +1,9 @@
-
 import streamlit as st
 from bson import ObjectId
 import re
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 
 from funcoes_auxiliares import (
     conectar_mongo_ieb_selecao,
@@ -227,3 +227,197 @@ if not df.empty and "Submission Date" in df.columns:
 else:
     st.info("Não existem dados ou a coluna 'Submission Date' não foi encontrada.")
 
+
+
+
+
+
+
+
+
+###########################################################################################################
+# GRÁFICO SANKEY - FLUXO DE PROJETOS ENTRE ESTÁGIOS
+###########################################################################################################
+
+# Recupera os estágios cadastrados no edital.
+estagios = edital.get("estagios", [])
+
+# Organiza os estágios conforme a ordem definida no edital.
+estagios = sorted(
+    estagios,
+    key=lambda x: x.get("ordem_estagio", 0)
+)
+
+if estagios:
+
+    #######################################################################################################
+    # RECUPERAÇÃO DOS PROJETOS
+    #######################################################################################################
+
+    # Recupera os projetos vinculados ao edital selecionado.
+    projetos_edital = list(
+        col_projetos.find(
+            {
+                "id_edital": str(edital["_id"])
+            },
+            {
+                "_id": 1,
+                "id_estagio": 1
+            }
+        )
+    )
+
+    # Recupera a quantidade total de projetos.
+    total_projetos = len(projetos_edital)
+
+    #######################################################################################################
+    # CLASSIFICAÇÃO DOS PROJETOS POR ESTÁGIO
+    #######################################################################################################
+
+    # Recupera os identificadores dos estágios na ordem de progressão.
+    ids_estagios = [
+        estagio.get("id")
+        for estagio in estagios
+    ]
+
+    # Identifica o estágio atual de cada projeto.
+    projetos_por_estagio = {}
+
+    for projeto in projetos_edital:
+
+        id_estagio_atual = projeto.get("id_estagio")
+
+        if isinstance(id_estagio_atual, str):
+
+            id_estagio_atual = id_estagio_atual.strip()
+
+            if id_estagio_atual.lower() == "banco":
+                id_estagio_atual = "banco"
+
+        projetos_por_estagio[projeto["_id"]] = id_estagio_atual
+
+    # Conta os projetos em cada estágio.
+    quantidades_estagios = []
+
+    for indice, id_estagio in enumerate(ids_estagios):
+
+        # Considera os projetos que já chegaram ao estágio atual
+        # ou avançaram para algum estágio posterior.
+        quantidade = sum(
+            1
+            for id_atual in projetos_por_estagio.values()
+            if (
+                id_atual in ids_estagios[indice:]
+                or id_atual == "banco"
+            )
+        )
+
+        quantidades_estagios.append(quantidade)
+
+    # Conta os projetos que chegaram ao Banco.
+    quantidade_banco = sum(
+        1
+        for id_atual in projetos_por_estagio.values()
+        if id_atual == "banco"
+    )
+
+    #######################################################################################################
+    # CONFIGURAÇÃO DOS NÓS DO SANKEY
+    #######################################################################################################
+
+    # Define os nomes das etapas do fluxo.
+    nomes_etapas = ["Todos os projetos"]
+
+    nomes_etapas.extend([
+        estagio.get("nome_estagio", "Estágio sem nome")
+        for estagio in estagios
+    ])
+
+    nomes_etapas.append("Banco")
+
+    # Define as quantidades apresentadas em cada etapa.
+    quantidades_etapas = [
+        total_projetos,
+        *quantidades_estagios,
+        quantidade_banco
+    ]
+
+    # Inclui a quantidade de projetos em cada rótulo.
+    rotulos = [
+        f"{nome} ({quantidade})"
+        for nome, quantidade in zip(
+            nomes_etapas,
+            quantidades_etapas
+        )
+    ]
+
+    #######################################################################################################
+    # CONFIGURAÇÃO DOS FLUXOS
+    #######################################################################################################
+
+    # Define as conexões entre as etapas.
+    fontes = []
+    destinos = []
+    valores = []
+
+    # Conecta todos os projetos ao primeiro estágio.
+    fontes.append(0)
+    destinos.append(1)
+    valores.append(total_projetos)
+
+    # Conecta os estágios consecutivos.
+    for indice in range(len(estagios) - 1):
+
+        fontes.append(indice + 1)
+        destinos.append(indice + 2)
+        valores.append(quantidades_estagios[indice + 1])
+
+    # Conecta o último estágio ao Banco.
+    fontes.append(len(estagios))
+    destinos.append(len(estagios) + 1)
+    valores.append(quantidade_banco)
+
+    #######################################################################################################
+    # CRIAÇÃO DO GRÁFICO SANKEY
+    #######################################################################################################
+
+    fig_sankey = go.Figure(
+        data=[
+            go.Sankey(
+                arrangement="snap",
+                node=dict(
+                    pad=25,
+                    thickness=20,
+                    label=rotulos,
+                    line=dict(
+                        color="#8D8D8D",
+                        width=0.5
+                    )
+                ),
+                link=dict(
+                    source=fontes,
+                    target=destinos,
+                    value=valores
+                )
+            )
+        ]
+    )
+
+    # Configura a apresentação do gráfico.
+    fig_sankey.update_layout(
+        title="Fluxo de projetos entre estágios",
+        font=dict(
+            size=12
+        ),
+        height=550
+    )
+
+    # Apresenta o gráfico na página.
+    st.plotly_chart(
+        fig_sankey,
+        width="stretch"
+    )
+
+else:
+
+    st.info("O edital não possui estágios cadastrados.")
