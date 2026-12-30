@@ -154,17 +154,31 @@ if not df.empty and "Submission Date" in df.columns:
 
 
 
+        # Recupera a cor principal definida no tema do Streamlit.
+        cor_principal = st.get_option("theme.primaryColor")
+
         # Cria o gráfico temporal.
         fig = px.line(
             propostas_dia,
             x="data",
             y="propostas_acumuladas",
             text="rotulo",
+            color_discrete_sequence=[cor_principal],
             labels={
-                "data": "Data",
-                "propostas_acumuladas": "Propostas recebidas"
+                "data": "Data de recebimento",
+                "propostas_acumuladas": "Total de propostas recebidas"
             },
-            title="Evolução das propostas recebidas"
+            title="Evolução do recebimento de propostas"
+        )
+
+
+
+        # Define o tamanho padrão da fonte.
+        fig.update_layout(
+            font=dict(size=17),
+            title=dict(
+                font=dict(size=20)
+            )
         )
 
         # Posiciona o rótulo do total no último dia.
@@ -186,13 +200,24 @@ if not df.empty and "Submission Date" in df.columns:
         # Configura a apresentação do gráfico.
         fig.update_layout(
             xaxis_title="Data",
-            yaxis_title="Número de propostas",
+            yaxis_title="Propostas recebidas",
             hovermode="x unified",
             showlegend=False
         )
 
+        # Configura a apresentação dos eixos.
         fig.update_xaxes(
-            tickformat="%d/%m/%Y"
+            tickformat="%d/%m/%Y",
+            tickfont=dict(size=16),
+            tickangle=-45,
+            title_text=""
+        )
+
+        fig.update_yaxes(
+            tickfont=dict(size=16),
+            title_font=dict(size=16),
+            rangemode="tozero",
+            dtick=1
         )
 
         # Define o início do eixo X como a data de lançamento do edital.
@@ -208,13 +233,12 @@ if not df.empty and "Submission Date" in df.columns:
                     data_lancamento,
                     propostas_dia["data"].max()
                 ],
-                tickformat="%d/%m/%Y"
+                tickformat="%d/%m/%Y",
+                tickfont=dict(size=14),
+                tickangle=-45
             )
 
-        fig.update_yaxes(
-            rangemode="tozero",
-            dtick=1
-        )
+
 
         st.plotly_chart(
             fig,
@@ -231,8 +255,8 @@ else:
 
 
 
-
-
+st.write('')
+st.write('')
 
 
 ###########################################################################################################
@@ -288,33 +312,38 @@ if estagios:
         id_estagio_atual = projeto.get("id_estagio")
 
         if isinstance(id_estagio_atual, str):
-
-            id_estagio_atual = id_estagio_atual.strip()
-
-            if id_estagio_atual.lower() == "banco":
-                id_estagio_atual = "banco"
+            id_estagio_atual = id_estagio_atual.strip().lower()
 
         projetos_por_estagio[projeto["_id"]] = id_estagio_atual
 
-    # Conta os projetos em cada estágio.
+    #######################################################################################################
+    # CONTAGEM DOS PROJETOS POR ESTÁGIO
+    #######################################################################################################
+
+    # Conta os projetos que chegaram a cada estágio ou avançaram para os seguintes.
     quantidades_estagios = []
 
     for indice, id_estagio in enumerate(ids_estagios):
 
-        # Considera os projetos que já chegaram ao estágio atual
-        # ou avançaram para algum estágio posterior.
         quantidade = sum(
             1
             for id_atual in projetos_por_estagio.values()
             if (
                 id_atual in ids_estagios[indice:]
-                or id_atual == "banco"
+                or id_atual in ["aprovado", "banco"]
             )
         )
 
         quantidades_estagios.append(quantidade)
 
-    # Conta os projetos que chegaram ao Banco.
+    # Conta os projetos aprovados.
+    quantidade_aprovados = sum(
+        1
+        for id_atual in projetos_por_estagio.values()
+        if id_atual == "aprovado"
+    )
+
+    # Conta os projetos encaminhados ao Banco.
     quantidade_banco = sum(
         1
         for id_atual in projetos_por_estagio.values()
@@ -333,16 +362,21 @@ if estagios:
         for estagio in estagios
     ])
 
-    nomes_etapas.append("Banco")
+    # Inclui os dois estágios virtuais no nível final.
+    nomes_etapas.extend([
+        "Aprovados",
+        "Banco"
+    ])
 
     # Define as quantidades apresentadas em cada etapa.
     quantidades_etapas = [
         total_projetos,
         *quantidades_estagios,
+        quantidade_aprovados,
         quantidade_banco
     ]
 
-    # Inclui a quantidade de projetos em cada rótulo.
+    # Inclui a quantidade de projetos nos rótulos dos nós.
     rotulos = [
         f"{nome} ({quantidade})"
         for nome, quantidade in zip(
@@ -355,7 +389,7 @@ if estagios:
     # CONFIGURAÇÃO DOS FLUXOS
     #######################################################################################################
 
-    # Define as conexões entre as etapas.
+    # Inicializa as conexões entre os nós.
     fontes = []
     destinos = []
     valores = []
@@ -372,52 +406,100 @@ if estagios:
         destinos.append(indice + 2)
         valores.append(quantidades_estagios[indice + 1])
 
-    # Conecta o último estágio ao Banco.
-    fontes.append(len(estagios))
-    destinos.append(len(estagios) + 1)
+    # Identifica a posição do último estágio cadastrado.
+    indice_ultimo_estagio = len(estagios)
+
+    # Define as posições dos dois estágios virtuais.
+    indice_aprovados = len(estagios) + 1
+    indice_banco = len(estagios) + 2
+
+    # Conecta o último estágio aos projetos aprovados.
+    fontes.append(indice_ultimo_estagio)
+    destinos.append(indice_aprovados)
+    valores.append(quantidade_aprovados)
+
+    # Conecta o último estágio aos projetos encaminhados ao Banco.
+    fontes.append(indice_ultimo_estagio)
+    destinos.append(indice_banco)
     valores.append(quantidade_banco)
 
-    #######################################################################################################
-    # CRIAÇÃO DO GRÁFICO SANKEY
-    #######################################################################################################
 
-    fig_sankey = go.Figure(
-        data=[
-            go.Sankey(
-                arrangement="snap",
-                node=dict(
-                    pad=25,
-                    thickness=20,
-                    label=rotulos,
-                    line=dict(
-                        color="#8D8D8D",
-                        width=0.5
-                    )
-                ),
-                link=dict(
-                    source=fontes,
-                    target=destinos,
-                    value=valores
+
+###########################################################################################################
+# CRIAÇÃO DO GRÁFICO SANKEY
+###########################################################################################################
+
+# Define cores suaves para as etapas do fluxo.
+cores_etapas = [
+    "#B8C9D9",  # Azul pastel
+    "#C5D8C0",  # Verde pastel
+    "#E8D5B7",  # Bege pastel
+    "#D8C5E8",  # Lilás pastel
+    "#F0D0C0",  # Pêssego pastel
+    "#C5DDE0",  # Azul acinzentado
+    "#E8C9D0",  # Rosa pastel
+]
+
+# Repete a paleta caso existam mais etapas que cores disponíveis.
+cores_nos = [
+    cores_etapas[indice % len(cores_etapas)]
+    for indice in range(len(rotulos))
+]
+
+# Define a cor dos fluxos em cinza claro.
+cores_fluxos = [
+    "rgba(190, 190, 190, 0.25)"
+    for _ in valores
+]
+
+# Cria o gráfico Sankey.
+fig_sankey = go.Figure(
+    data=[
+        go.Sankey(
+            arrangement="snap",
+            node=dict(
+                pad=30,
+                thickness=25,
+                label=rotulos,
+                color=cores_nos,
+                line=dict(
+                    color="#D5D5D5",
+                    width=0.8
                 )
+            ),
+            link=dict(
+                source=fontes,
+                target=destinos,
+                value=valores,
+                color=cores_fluxos
             )
-        ]
+        )
+    ]
+)
+
+# Configura a apresentação do gráfico.
+fig_sankey.update_layout(
+    title=dict(
+        text="Fluxo de projetos entre estágios",
+        font=dict(size=20)
+    ),
+    font=dict(
+        size=16,
+        color="#404040"
+    ),
+    height=600,
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    margin=dict(
+        l=20,
+        r=20,
+        t=60,
+        b=20
     )
+)
 
-    # Configura a apresentação do gráfico.
-    fig_sankey.update_layout(
-        title="Fluxo de projetos entre estágios",
-        font=dict(
-            size=12
-        ),
-        height=550
-    )
-
-    # Apresenta o gráfico na página.
-    st.plotly_chart(
-        fig_sankey,
-        width="stretch"
-    )
-
-else:
-
-    st.info("O edital não possui estágios cadastrados.")
+# Apresenta o gráfico na página.
+st.plotly_chart(
+    fig_sankey,
+    width="stretch"
+)
