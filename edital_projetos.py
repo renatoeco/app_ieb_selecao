@@ -363,8 +363,13 @@ def renderizar_projeto(projeto, indice):
                     # Recupera o nome do estágio a partir do ID armazenado no projeto.
                     id_estagio_projeto = documento_projeto.get("id_estagio")
 
+                    # Identifica os estágios virtuais e cadastrados.
                     if id_estagio_projeto == "banco":
                         nome_estagio = "Banco"
+
+                    elif id_estagio_projeto == "aprovado":
+                        nome_estagio = "Aprovado"
+
                     else:
                         nome_estagio = next(
                             (
@@ -635,24 +640,56 @@ else:
                 for documento in documentos_projetos
             }
 
-            # Acrescenta os campos utilizados exclusivamente pelos filtros.
+
+            # Identifica o nome do estágio, incluindo os estágios virtuais.
+            def obter_nome_estagio_filtro(codigo):
+
+                id_estagio = str(
+                    metadados_por_codigo.get(codigo, {}).get("id_estagio", "")
+                ).strip()
+
+                if id_estagio == "banco":
+                    return "Banco"
+
+                if id_estagio == "aprovado":
+                    return "Aprovado"
+
+                return next(
+                    (
+                        item.get("nome_estagio")
+                        for item in estagios_filtro
+                        if str(item.get("id")) == id_estagio
+                    ),
+                    None
+                )
+
+
             df_propostas["_estagio_filtro"] = (
                 df_propostas["codigo_recebimento"]
                 .astype(str)
                 .str.strip()
-                .map(
-                    lambda codigo: next(
-                        (
-                            item.get("nome_estagio")
-                            for item in estagios_filtro
-                            if str(item.get("id")) == str(
-                                metadados_por_codigo.get(codigo, {}).get("id_estagio")
-                            )
-                        ),
-                        None
-                    )
-                )
+                .map(obter_nome_estagio_filtro)
             )
+
+
+            # # Acrescenta os campos utilizados exclusivamente pelos filtros.
+            # df_propostas["_estagio_filtro"] = (
+            #     df_propostas["codigo_recebimento"]
+            #     .astype(str)
+            #     .str.strip()
+            #     .map(
+            #         lambda codigo: next(
+            #             (
+            #                 item.get("nome_estagio")
+            #                 for item in estagios_filtro
+            #                 if str(item.get("id")) == str(
+            #                     metadados_por_codigo.get(codigo, {}).get("id_estagio")
+            #                 )
+            #             ),
+            #             None
+            #         )
+            #     )
+            # )
 
             df_propostas["_tags_filtro"] = (
                 df_propostas["codigo_recebimento"]
@@ -823,15 +860,16 @@ else:
                         label_visibility="collapsed"
                     )
 
-                    # Prepara as opções de estágios.
+                    # Prepara as opções de estágios, incluindo os estágios virtuais.
                     nomes_estagios_filtro = [
                         estagio.get("nome_estagio", "").strip()
                         for estagio in estagios_filtro
                         if estagio.get("nome_estagio", "").strip()
                     ]
 
-                    if "Banco" not in nomes_estagios_filtro:
-                        nomes_estagios_filtro.append("Banco")
+                    for nome_virtual in ["Banco", "Aprovado"]:
+                        if nome_virtual not in nomes_estagios_filtro:
+                            nomes_estagios_filtro.append(nome_virtual)
 
                     # Inicializa a ordenação persistente.
                     chave_ordenacao = "_ordenacao_projetos"
@@ -1130,16 +1168,24 @@ else:
                                 key=lambda item: item.get("ordem_estagio", 999999)
                             )
 
-                            # Garante que Banco seja sempre o último estágio.
+                            # Remove eventuais estágios virtuais da lista original.
                             estagios_edital = [
                                 estagio for estagio in estagios_edital
-                                if estagio.get("nome_estagio", "").strip().lower() != "banco"
+                                if str(estagio.get("id", "")).strip().lower() not in ("aprovado", "banco")
+                                and estagio.get("nome_estagio", "").strip().lower() not in ("aprovado", "banco")
                             ]
 
+                            # Adiciona os estágios virtuais às opções de mudança.
                             estagios_edital.append({
                                 "id": "banco",
                                 "nome_estagio": "Banco",
                                 "ordem_estagio": 999999
+                            })
+
+                            estagios_edital.append({
+                                "id": "aprovado",
+                                "nome_estagio": "Aprovado",
+                                "ordem_estagio": 1000000
                             })
 
 
@@ -1660,6 +1706,8 @@ else:
                         for estagio in estagios_edital
                     }
 
+
+
                     # Agrupa os projetos conforme o estágio atual registrado no MongoDB.
                     projetos_por_estagio = {}
 
@@ -1667,19 +1715,29 @@ else:
 
                         codigo = str(projeto.get("codigo_recebimento", "")).strip()
 
-                        documento = documentos_por_codigo.get(codigo, {})
+                        # Recupera o estágio diretamente do documento do projeto.
+                        documento = col_projetos.find_one(
+                            {
+                                "id_edital": str(edital["_id"]),
+                                "codigo_recebimento": codigo
+                            },
+                            {
+                                "_id": 0,
+                                "id_estagio": 1
+                            }
+                        ) or {}
 
-                        id_estagio = str(documento.get("id_estagio", "")).strip()
+                        id_estagio = str(documento.get("id_estagio") or "").strip().casefold()
 
                         projetos_por_estagio.setdefault(id_estagio, []).append(projeto)
 
 
 
-                    # Identifica os estágios que possuem projetos.
+                    # Identifica os estágios cadastrados que possuem projetos.
                     ids_estagios_exibicao = [
                         id_estagio
                         for id_estagio in projetos_por_estagio
-                        if id_estagio not in ("", "banco")
+                        if id_estagio not in ("", "aprovado", "banco")
                     ]
 
                     # Ordena os estágios cadastrados em ordem decrescente.
@@ -1691,13 +1749,17 @@ else:
                         reverse=True
                     )
 
-                    # Prioriza projetos sem estágio.
-                    if "" in projetos_por_estagio:
-                        ids_estagios_exibicao.insert(0, "")
+                    # Adiciona Aprovado na primeira posição, quando houver projetos.
+                    if "aprovado" in projetos_por_estagio:
+                        ids_estagios_exibicao.insert(0, "aprovado")
 
-                    # Inclui Banco sempre na última posição.
+                    # Adiciona Banco antes de Sem estágio.
                     if "banco" in projetos_por_estagio:
                         ids_estagios_exibicao.append("banco")
+
+                    # Mantém Sem estágio sempre na última posição.
+                    if "" in projetos_por_estagio:
+                        ids_estagios_exibicao.append("")
 
 
 
@@ -1707,10 +1769,15 @@ else:
                     for id_estagio in ids_estagios_exibicao:
 
                         # Recupera o nome do estágio.
-                        if id_estagio == "":
-                            nome_estagio = "Sem estágio"
-                        elif id_estagio.casefold() == "banco":
+                        if id_estagio == "aprovado":
+                            nome_estagio = "Aprovados"
+
+                        elif id_estagio == "banco":
                             nome_estagio = "Banco"
+
+                        elif id_estagio == "":
+                            nome_estagio = "Sem estágio"
+
                         else:
                             nome_estagio = informacoes_estagios.get(
                                 id_estagio,
@@ -1756,7 +1823,9 @@ else:
                         projetos_nao_avancaram = quantidade_projetos
 
                         # Exibe os indicadores conforme o tipo de estágio.
-                        if nome_estagio.strip().casefold() == "banco":
+                        # if nome_estagio.strip().casefold() == "banco":
+                        if nome_estagio.strip().casefold() in ("banco", "aprovados", "sem estágio"):
+
 
                             st.write(
                                 f"{quantidade_projetos} "
