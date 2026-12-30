@@ -615,7 +615,6 @@ else:
             ],
         },
 
-
         "home_avaliador": {
 
             "Editais": [
@@ -637,41 +636,62 @@ else:
         },
 
 
+
         # Páginas disponíveis durante a consulta de um edital.
         "ver_projetos": {
 
-            "Edital": [
-                st.Page(
-                    "edital_projetos.py",
-                    title="Projetos",
-                    icon=":material/folder_open:"
-                ),
-                st.Page(
-                    "edital_estagios.py",
-                    title="Estágios",
-                    icon=":material/format_list_numbered:"
-                ),
-                st.Page(
-                    "edital_resultado.py",
-                    title="Resultado",
-                    icon=":material/emoji_events:"
-                ),
-                st.Page(
-                    "edital_tags.py",
-                    title="Tags",
-                    icon=":material/sell:"
-                ),
-                st.Page(
-                    "edital_gerenciar.py",
-                    title="Gerenciar",
-                    icon=":material/settings:"
-                ),
-                st.Page(
-                    "edital_estatisticas.py",
-                    title="Estatísticas",
-                    icon=":material/analytics:"
-                ),
-            ],
+            # Menu do avaliador
+            "Edital": (
+                [
+                    st.Page(
+                        "edital_projetos.py",
+                        title="Projetos",
+                        icon=":material/folder_open:"
+                    ),
+                    st.Page(
+                        "edital_estatisticas.py",
+                        title="Estatísticas",
+                        icon=":material/analytics:"
+                    ),
+                ]
+                if st.session_state.get("tipo_usuario") == "avaliador"
+                
+                
+                # Menu dos demais usuários
+                
+                else [
+                    st.Page(
+                        "edital_projetos.py",
+                        title="Projetos",
+                        icon=":material/folder_open:"
+                    ),
+                    st.Page(
+                        "edital_estagios.py",
+                        title="Estágios",
+                        icon=":material/format_list_numbered:"
+                    ),
+                    st.Page(
+                        "edital_resultado.py",
+                        title="Resultado",
+                        icon=":material/emoji_events:"
+                    ),
+                    st.Page(
+                        "edital_tags.py",
+                        title="Tags",
+                        icon=":material/sell:"
+                    ),
+                    st.Page(
+                        "edital_gerenciar.py",
+                        title="Gerenciar",
+                        icon=":material/settings:"
+                    ),
+                    st.Page(
+                        "edital_estatisticas.py",
+                        title="Estatísticas",
+                        icon=":material/analytics:"
+                    ),
+                ]
+            ),
 
             "Navegação": [
                 st.Page(
@@ -686,6 +706,8 @@ else:
                 ),
             ],
         },
+
+
 
 
 
