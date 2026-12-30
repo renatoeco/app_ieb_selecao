@@ -1415,7 +1415,7 @@ else:
 
                                         else:
 
-                                            with st.form("form_alterar_categorias_projetos"):
+                                            with st.form("form_alterar_categorias_projetos", border=False):
 
                                                 # Apresenta o código de cada categoria com o nome disponível no tooltip.
                                                 for categoria in categorias_edital:
@@ -1436,6 +1436,7 @@ else:
                                                     salvar_categorias = st.form_submit_button(
                                                         "Salvar",
                                                         type="primary",
+                                                        icon=":material/save:",
                                                         disabled=quantidade_selecionados == 0
                                                     )
 
@@ -1513,59 +1514,77 @@ else:
 
 
 
+
+
+
                                     ###########################################################################################################
-                                    # POPOVER: MUDAR ESTÁGIO
+                                    # MENU: MUDAR ESTÁGIO
                                     ###########################################################################################################
 
-                                    with st.popover(
+                                    # Recupera os nomes dos estágios disponíveis.
+                                    opcoes_estagios = [
+                                        estagio.get("nome_estagio", "").strip()
+                                        for estagio in estagios_edital
+                                        if estagio.get("nome_estagio", "").strip()
+                                    ]
+
+                                    # Exibe o menu de alteração de estágio.
+                                    nome_estagio_selecionado = st.menu_button(
                                         "Mudar estágio",
-                                        disabled=quantidade_selecionados == 0
-                                    ):
+                                        options=opcoes_estagios,
+                                        disabled=quantidade_selecionados == 0,
+                                        key="menu_mudar_estagio"
+                                    )
 
-                                        st.write("Selecione o novo estágio:")
+                                    if nome_estagio_selecionado:
 
-                                        for indice_estagio, estagio in enumerate(estagios_edital):
+                                        # Recupera o documento do estágio selecionado.
+                                        estagio_selecionado = next(
+                                            (
+                                                estagio
+                                                for estagio in estagios_edital
+                                                if estagio.get("nome_estagio", "").strip() == nome_estagio_selecionado
+                                            ),
+                                            None
+                                        )
 
-                                            nome_estagio = estagio.get("nome_estagio", "").strip()
+                                        if estagio_selecionado:
 
-                                            if not nome_estagio:
-                                                continue
-
-                                            if st.button(
-                                                nome_estagio,
-                                                type="secondary",
-                                                key=f"mudar_estagio_{indice_estagio}",
-                                                width="stretch"
-                                            ):
-
-                                                # Atualiza somente o estágio dos projetos selecionados.
-                                                resultado = col_projetos.update_many(
-                                                    {
-                                                        "id_edital": str(edital["_id"]),
-                                                        "codigo_recebimento": {
-                                                            "$in": codigos_selecionados
-                                                        }
-                                                    },
-                                                    {
-                                                        "$set": {
-                                                            "id_estagio": estagio["id"]
-                                                        },
-                                                        "$unset": {
-                                                            "estagio": ""
-                                                        }
+                                            # Atualiza somente o estágio dos projetos selecionados.
+                                            resultado = col_projetos.update_many(
+                                                {
+                                                    "id_edital": str(edital["_id"]),
+                                                    "codigo_recebimento": {
+                                                        "$in": codigos_selecionados
                                                     }
-                                                )
+                                                },
+                                                {
+                                                    "$set": {
+                                                        "id_estagio": estagio_selecionado["id"]
+                                                    },
+                                                    "$unset": {
+                                                        "estagio": ""
+                                                    }
+                                                }
+                                            )
 
-                                                st.session_state["_mensagem_acao_projetos"] = (
-                                                    f"Estágio '**{nome_estagio}**' aplicado a "
-                                                    f"{resultado.matched_count} projeto(s)."
-                                                )
+                                            st.session_state["_mensagem_acao_projetos"] = (
+                                                f"Estágio '**{nome_estagio_selecionado}**' aplicado a "
+                                                f"{resultado.matched_count} projeto(s)."
+                                            )
 
-                                                st.session_state["_tipo_mensagem_acao_projetos"] = (
-                                                    "success" if resultado.matched_count > 0 else "warning"
-                                                )
+                                            st.session_state["_tipo_mensagem_acao_projetos"] = (
+                                                "success" if resultado.matched_count > 0 else "warning"
+                                            )
 
-                                                st.rerun()
+                                            st.rerun()
+
+
+
+
+
+
+
 
 
                                     ###########################################################################################################
@@ -1611,6 +1630,7 @@ else:
                                                     salvar_tags = st.form_submit_button(
                                                         "Salvar",
                                                         type="primary",
+                                                        icon=":material/save:",
                                                         disabled=quantidade_selecionados == 0
                                                     )
 
