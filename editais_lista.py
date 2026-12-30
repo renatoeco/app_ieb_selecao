@@ -161,14 +161,16 @@ else:
                 # Recupera os projetos vinculados ao edital.
                 projetos_recebidos = list(
                     colecao_projetos.find(
-                        {"codigo_edital": edital.get("codigo_edital")},
+                        {"id_edital": str(edital.get("_id"))},
                         {
                             "_id": 0,
                             "sigla_organizacao": 1,
                             "nome_organizacao": 1
                         }
-                    ).sort("Sigla da organização", 1)
+                    ).sort("sigla_organizacao", 1)
                 )
+
+
 
                 # Apresenta a relação de projetos recebidos.
                 with st.popover(

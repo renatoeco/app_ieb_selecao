@@ -140,11 +140,6 @@ if not df.empty and "Submission Date" in df.columns:
 
 
 
-
-
-
-
-
         # Prepara o rótulo somente para o último ponto da série.
         propostas_dia["rotulo"] = None
         propostas_dia.loc[
