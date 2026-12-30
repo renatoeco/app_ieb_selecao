@@ -117,12 +117,8 @@ if not df.empty and "Submission Date" in df.columns:
 
         propostas_dia.columns = ["data", "propostas"]
 
-        # Organiza cronologicamente e calcula o acumulado de propostas.
+        # Organiza cronologicamente.
         propostas_dia = propostas_dia.sort_values("data")
-
-        propostas_dia["propostas_acumuladas"] = (
-            propostas_dia["propostas"].cumsum()
-        )
 
         # Inclui os dias sem recebimento de propostas.
         propostas_dia = (
@@ -144,20 +140,22 @@ if not df.empty and "Submission Date" in df.columns:
 
 
 
-        # Exibe o total acumulado apenas no último dia do período.
-        propostas_dia["rotulo"] = ""
 
+
+
+
+
+        # Prepara o rótulo somente para o último ponto da série.
+        propostas_dia["rotulo"] = None
         propostas_dia.loc[
             propostas_dia.index[-1],
             "rotulo"
-        ] = propostas_dia["propostas_acumuladas"].iloc[-1]
-
-
+        ] = str(propostas_dia["propostas_acumuladas"].iloc[-1])
 
         # Recupera a cor principal definida no tema do Streamlit.
         cor_principal = st.get_option("theme.primaryColor")
 
-        # Cria o gráfico temporal.
+        # Cria o gráfico temporal com o rótulo do último ponto.
         fig = px.line(
             propostas_dia,
             x="data",
@@ -171,21 +169,24 @@ if not df.empty and "Submission Date" in df.columns:
             title="Evolução do recebimento de propostas"
         )
 
-
-
-        # Define o tamanho padrão da fonte.
-        fig.update_layout(
-            font=dict(size=17),
-            title=dict(
-                font=dict(size=20)
-            )
-        )
-
-        # Posiciona o rótulo do total no último dia.
+        # Configura a linha e a apresentação do rótulo.
         fig.update_traces(
             mode="lines+text",
-            textposition="top right"
+            textposition="top left",
+            textfont=dict(size=17)
         )
+
+
+        # Configura a apresentação geral do gráfico.
+        fig.update_layout(
+            font=dict(size=17),
+            title=dict(font=dict(size=20)),
+            xaxis_title="Data",
+            yaxis_title="Propostas recebidas",
+            hovermode="x unified",
+            showlegend=False
+        )
+
 
         # Adiciona a linha horizontal de referência.
         fig.add_hline(
@@ -197,13 +198,7 @@ if not df.empty and "Submission Date" in df.columns:
             annotation_position="top right"
         )
 
-        # Configura a apresentação do gráfico.
-        fig.update_layout(
-            xaxis_title="Data",
-            yaxis_title="Propostas recebidas",
-            hovermode="x unified",
-            showlegend=False
-        )
+
 
         # Configura a apresentação dos eixos.
         fig.update_xaxes(
@@ -227,15 +222,28 @@ if not df.empty and "Submission Date" in df.columns:
             errors="coerce"
         )
 
+
+        # Configura a apresentação do eixo X.
+        fig.update_xaxes(
+            tickformat="%d/%m/%Y",
+            tickfont=dict(size=14),
+            tickangle=-45,
+            title_text=""
+        )
+
+        # Define o início do eixo X como a data de lançamento do edital.
+        data_lancamento = pd.to_datetime(
+            edital.get("data_lancamento"),
+            format="%d/%m/%Y",
+            errors="coerce"
+        )
+
         if pd.notna(data_lancamento):
             fig.update_xaxes(
                 range=[
                     data_lancamento,
                     propostas_dia["data"].max()
-                ],
-                tickformat="%d/%m/%Y",
-                tickfont=dict(size=14),
-                tickangle=-45
+                ]
             )
 
 
@@ -504,6 +512,8 @@ st.plotly_chart(
 
 
 
+st.write('')
+st.write('')
 
 
 ###########################################################################################################
