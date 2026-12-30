@@ -672,24 +672,6 @@ else:
             )
 
 
-            # # Acrescenta os campos utilizados exclusivamente pelos filtros.
-            # df_propostas["_estagio_filtro"] = (
-            #     df_propostas["codigo_recebimento"]
-            #     .astype(str)
-            #     .str.strip()
-            #     .map(
-            #         lambda codigo: next(
-            #             (
-            #                 item.get("nome_estagio")
-            #                 for item in estagios_filtro
-            #                 if str(item.get("id")) == str(
-            #                     metadados_por_codigo.get(codigo, {}).get("id_estagio")
-            #                 )
-            #             ),
-            #             None
-            #         )
-            #     )
-            # )
 
             df_propostas["_tags_filtro"] = (
                 df_propostas["codigo_recebimento"]

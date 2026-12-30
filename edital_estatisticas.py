@@ -430,15 +430,7 @@ if estagios:
 ###########################################################################################################
 
 # Define cores suaves para as etapas do fluxo.
-cores_etapas = [
-    "#B8C9D9",  # Azul pastel
-    "#C5D8C0",  # Verde pastel
-    "#E8D5B7",  # Bege pastel
-    "#D8C5E8",  # Lilás pastel
-    "#F0D0C0",  # Pêssego pastel
-    "#C5DDE0",  # Azul acinzentado
-    "#E8C9D0",  # Rosa pastel
-]
+cores_etapas = px.colors.qualitative.Pastel
 
 # Repete a paleta caso existam mais etapas que cores disponíveis.
 cores_nos = [
@@ -503,3 +495,137 @@ st.plotly_chart(
     fig_sankey,
     width="stretch"
 )
+
+
+
+
+
+
+
+
+
+
+
+###########################################################################################################
+# GRÁFICO DE BARRAS - PROJETOS POR CATEGORIA
+###########################################################################################################
+
+if not df.empty and "Categoria" in df.columns:
+
+    # Separa as categorias individuais de cada projeto.
+    df_categorias = df[["Categoria"]].copy()
+
+    df_categorias["Categoria"] = (
+        df_categorias["Categoria"]
+        .fillna("")
+        .astype(str)
+        .str.split("\n")
+    )
+
+    df_categorias = df_categorias.explode("Categoria")
+
+    # Remove espaços e categorias vazias.
+    df_categorias["Categoria"] = (
+        df_categorias["Categoria"].str.strip()
+    )
+
+    df_categorias = df_categorias[
+        df_categorias["Categoria"] != ""
+    ]
+
+    # Relaciona os nomes das categorias aos respectivos códigos do edital.
+    mapa_categorias = {
+        categoria.get("nome_categoria", "").strip(): categoria.get("codigo_categoria", "")
+        for categoria in edital.get("categorias", [])
+    }
+
+    # Conta os projetos por categoria.
+    projetos_categoria = (
+        df_categorias["Categoria"]
+        .value_counts()
+        .reset_index()
+    )
+
+    projetos_categoria.columns = [
+        "categoria",
+        "quantidade"
+    ]
+
+    # Ordena as categorias pela quantidade de projetos.
+    projetos_categoria = projetos_categoria.sort_values(
+        "quantidade",
+        ascending=False
+    )
+
+
+
+    # Substitui os nomes pelos códigos das categorias no eixo X.
+    projetos_categoria["codigo_categoria"] = (
+        projetos_categoria["categoria"].map(mapa_categorias)
+    )
+
+    projetos_categoria["codigo_categoria"] = (
+        projetos_categoria["codigo_categoria"].fillna(
+            projetos_categoria["categoria"]
+        )
+    )
+
+
+    # Cria o gráfico de barras.
+    fig_categoria = px.bar(
+        projetos_categoria,
+        x="codigo_categoria",
+        y="quantidade",
+        text="quantidade",
+        color="categoria",
+        color_discrete_sequence=px.colors.qualitative.Pastel1,
+        labels={
+            "categoria": "Categoria",
+            "quantidade": "Número de projetos",
+            "codigo_categoria": "Código"
+        },
+        title="Projetos por categoria",
+        hover_data={
+            "categoria": True,
+            "quantidade": True,
+            "codigo_categoria": True
+        }
+    )
+
+    # Configura a apresentação do gráfico.
+    fig_categoria.update_layout(
+        title=dict(
+            font=dict(size=20)
+        ),
+        showlegend=False,
+        xaxis_title="",
+        yaxis_title="Número de projetos",
+        bargap=0.3
+    )
+
+    # Configura os rótulos e a escala dos eixos.
+    fig_categoria.update_traces(
+        textposition="outside",
+        textfont=dict(size=14)
+    )
+
+    fig_categoria.update_xaxes(
+        tickfont=dict(size=14)
+    )
+
+    fig_categoria.update_yaxes(
+        tickfont=dict(size=16),
+        title_font=dict(size=16),
+        rangemode="tozero",
+        dtick=1
+    )
+
+    # Apresenta o gráfico na página.
+    st.plotly_chart(
+        fig_categoria,
+        width="stretch"
+    )
+
+else:
+
+    st.info("Não existem dados para gerar o gráfico de projetos por categoria.")
