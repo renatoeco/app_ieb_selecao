@@ -354,8 +354,8 @@ else:
             # ENVIO DE NOVA MENSAGEM
             ###########################################################################################################
 
-            if tipo_usuario != "visitante":
-
+            if tipo_usuario not in ("visitante", "avaliador"):
+                
                 if st.button(
                     "Enviar mensagem",
                     icon=":material/mail:",
@@ -652,7 +652,7 @@ else:
                         # RESPOSTA À CONVERSA
                         ###########################################################################################################
 
-                        if tipo_usuario != "visitante":
+                        if tipo_usuario not in ("visitante", "avaliador"):
 
                             with st.form(
                                 key=f"form_resposta_{conversa['gmail_thread_id']}",
