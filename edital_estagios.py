@@ -46,10 +46,6 @@ codigo_edital = edital["codigo_edital"]
 id_edital = str(edital["_id"])
 
 
-
-
-
-
 estagios = sorted(
     edital.get("estagios", []),
     key=lambda x: x.get("ordem_estagio", 999)
@@ -59,17 +55,357 @@ estagios = sorted(
 
 
 ###########################################################################################################
+# FUNÇÕES
+###########################################################################################################
+
+
+
+# DIALOG PARA CADASTRAR NOVA PERGUNTA
+
+@st.dialog("Nova pergunta", width="medium")
+def dialog_nova_pergunta(estagio, perguntas):
+
+    base_key = f"{codigo_edital}_{estagio['id']}_nova"
+
+    texto = st.text_input(
+        "Texto da pergunta",
+        key=f"{base_key}_texto"
+    )
+
+    # Tipos de pergunta disponíveis para cadastro.
+    mapa_tipos = {
+        "texto_curto": "Resposta curta",
+        "texto_longo": "Resposta longa",
+        "numero": "Número / Nota",
+        "multipla_escolha": "Múltipla escolha",
+        "escolha_unica": "Escolha única",
+        "titulo": "Título",
+        "subtitulo": "Subtítulo",
+        "paragrafo": "Parágrafo"
+    }
+
+    tipo = st.selectbox(
+        "Tipo",
+        options=list(mapa_tipos.keys()),
+        format_func=lambda valor: mapa_tipos[valor],
+        key=f"{base_key}_tipo",
+        width=300
+    )
+
+    # Configuração da faixa de notas.
+    nota_minima = None
+    nota_maxima = None
+
+    if tipo == "numero":
+
+        with st.container(horizontal=True):
+
+            nota_minima = st.number_input(
+                "Nota mínima",
+                value=0,
+                step=1,
+                key=f"{base_key}_nota_minima",
+                width=200
+            )
+
+            nota_maxima = st.number_input(
+                "Nota máxima",
+                value=10,
+                step=1,
+                key=f"{base_key}_nota_maxima",
+                width=200
+            )
+
+    opcoes = []
+
+    if tipo in ["multipla_escolha", "escolha_unica"]:
+
+        opcoes = st.text_area(
+            "Opções (uma por linha)",
+            key=f"{base_key}_opcoes"
+        ).split("\n")
+
+    if st.button(
+        "Salvar pergunta",
+        type="primary",
+        icon=":material/save:",
+        key=f"{base_key}_salvar"
+    ):
+
+        if not texto.strip():
+            st.error("O texto é obrigatório.")
+
+        elif tipo == "numero" and nota_maxima < nota_minima:
+            st.error("A nota máxima não pode ser menor que a nota mínima.")
+
+        elif tipo in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
+            st.error("Informe pelo menos uma opção.")
+
+        else:
+
+            nova = {
+                "id": uuid.uuid4().hex,
+                "ordem": len(perguntas) + 1,
+                "tipo": tipo,
+                "pergunta": texto.strip()
+            }
+
+            if tipo == "numero":
+                nova["nota_minima"] = int(nota_minima)
+                nova["nota_maxima"] = int(nota_maxima)
+
+            if tipo in ["multipla_escolha", "escolha_unica"]:
+                nova["opcoes"] = [
+                    o.strip() for o in opcoes if o.strip()
+                ]
+
+            colecao_editais.update_one(
+                {"_id": edital["_id"]},
+                {
+                    "$push": {
+                        "estagios.$[e].perguntas_estagio": nova
+                    }
+                },
+                array_filters=[
+                    {"e.id": estagio["id"]}
+                ]
+            )
+
+            st.toast(
+                "Pergunta criada com sucesso.",
+                icon=":material/check:"
+            )
+
+            time.sleep(3)
+            st.rerun()
+
+
+
+
+
+# DIALOG PARA EDITAR PERGUNTA
+
+@st.dialog("Editar pergunta")
+def dialog_editar_pergunta(estagio, pergunta_atual, perguntas):
+
+    base_key = f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_editar"
+
+    # Tipos de pergunta disponíveis para edição.
+    mapa_tipos = {
+        "texto_curto": "Resposta curta",
+        "texto_longo": "Resposta longa",
+        "numero": "Número / Nota",
+        "multipla_escolha": "Múltipla escolha",
+        "escolha_unica": "Escolha única",
+        "titulo": "Título",
+        "subtitulo": "Subtítulo",
+        "paragrafo": "Parágrafo"
+    }
+
+    tipo = st.selectbox(
+        "Tipo",
+        options=list(mapa_tipos.keys()),
+        format_func=lambda valor: mapa_tipos[valor],
+        index=list(mapa_tipos.keys()).index(pergunta_atual["tipo"]),
+        key=f"{base_key}_tipo",
+        width=300
+    )
+
+    # Campo de texto conforme o tipo de pergunta.
+    if tipo == "paragrafo":
+
+        texto = st.text_area(
+            "Texto da pergunta",
+            value=pergunta_atual.get("pergunta", ""),
+            key=f"{base_key}_texto"
+        )
+
+    else:
+
+        texto = st.text_input(
+            "Texto da pergunta",
+            value=pergunta_atual.get("pergunta", ""),
+            key=f"{base_key}_texto"
+        )
+
+    # Configuração da faixa de notas.
+    nota_minima = None
+    nota_maxima = None
+
+    if tipo == "numero":
+
+        with st.container(horizontal=True):
+
+            nota_minima = st.number_input(
+                "Nota mínima",
+                value=pergunta_atual.get("nota_minima", 0),
+                step=1,
+                key=f"{base_key}_nota_minima",
+                width=200
+            )
+
+            nota_maxima = st.number_input(
+                "Nota máxima",
+                value=pergunta_atual.get("nota_maxima", 10),
+                step=1,
+                key=f"{base_key}_nota_maxima",
+                width=200
+            )
+
+    # Recupera as opções existentes.
+    if tipo in ["multipla_escolha", "escolha_unica"]:
+
+        opcoes = st.text_area(
+            "Opções (uma por linha)",
+            value="\n".join(pergunta_atual.get("opcoes", [])),
+            key=f"{base_key}_opcoes"
+        ).split("\n")
+
+    else:
+        opcoes = []
+
+    st.write("")
+
+    if st.button(
+        "Salvar alterações",
+        type="primary",
+        icon=":material/save:",
+        key=f"{base_key}_salvar"
+    ):
+
+        if not texto.strip():
+
+            st.error("O texto não pode ficar vazio.")
+
+        elif tipo == "numero" and nota_maxima < nota_minima:
+
+            st.error("A nota máxima não pode ser menor que a nota mínima.")
+
+        elif tipo in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
+
+            st.error("Informe pelo menos uma opção.")
+
+        else:
+
+            nova = {
+                "id": pergunta_atual["id"],
+                "tipo": tipo,
+                "ordem": pergunta_atual["ordem"],
+                "pergunta": texto.strip()
+            }
+
+            if tipo == "numero":
+                nova["nota_minima"] = int(nota_minima)
+                nova["nota_maxima"] = int(nota_maxima)
+
+            if tipo in ["multipla_escolha", "escolha_unica"]:
+                nova["opcoes"] = [
+                    o.strip() for o in opcoes if o.strip()
+                ]
+
+            perguntas_atualizadas = [
+                nova if p.get("id") == pergunta_atual["id"] else p
+                for p in perguntas
+            ]
+
+            colecao_editais.update_one(
+                {"_id": edital["_id"]},
+                {
+                    "$set": {
+                        "estagios.$[e].perguntas_estagio": perguntas_atualizadas
+                    }
+                },
+                array_filters=[
+                    {"e.id": estagio["id"]}
+                ]
+            )
+
+            st.toast(
+                "Pergunta atualizada com sucesso.",
+                icon=":material/check:"
+            )
+
+            time.sleep(3)
+            st.rerun()
+
+
+
+
+
+
+
+
+
+###########################################################################################################
 # INÍCIO DA INTERFACE
 ###########################################################################################################
+
 
 
 st.header("Estágios")
 
 
+###########################################################################################################
+# POPOVER PARA CRIAR NOVO ESTÁGIO
+###########################################################################################################
+
+with st.container(horizontal=True, horizontal_alignment="right"):
+    
+
+    with st.popover("Novo estágio", icon=":material/add:"):
+
+        nome_estagio = st.text_input("Nome do estágio")
+
+        ordem_estagio = st.number_input(
+            "Ordem do estágio",
+            min_value=1,
+            value=len(estagios) + 1,
+            step=1
+        )
+
+        if st.button(
+            "Criar estágio",
+            type="primary",
+            icon=":material/save:"
+        ):
+
+            if not nome_estagio.strip():
+                st.error("O nome do estágio é obrigatório.")
+
+            elif ordem_estagio in [e["ordem_estagio"] for e in estagios]:
+                st.error("Já existe um estágio com essa ordem.")
+
+            else:
+
+                colecao_editais.update_one(
+                    {"_id": edital["_id"]},
+                    {
+                        "$push": {
+                            "estagios": {
+                                "id": uuid.uuid4().hex,
+                                "nome_estagio": nome_estagio.strip(),
+                                "ordem_estagio": ordem_estagio,
+                                "perguntas_estagio": []
+                            }
+                        }
+                    }
+                )
+
+                st.toast(
+                    "Estágio criado com sucesso.",
+                    icon=":material/check:"
+                )
+
+                time.sleep(3)
+                st.rerun()
+
+st.write("")
+
 
 ###########################################################################################################
 # LISTAGEM DOS ESTÁGIOS 
 ###########################################################################################################
+
 
 if not estagios:
     st.caption("Nenhum estágio cadastrado.")
@@ -99,14 +435,12 @@ else:
                 st.session_state[key_acao] = "Ver perguntas"
 
 
+
             acao = st.segmented_control(
                 "",
                 [
                     "Editar estágio",
-                    "Ver perguntas",
-                    "Nova pergunta",
-                    "Editar pergunta",
-                    "Reordenar perguntas",
+                    "Perguntas",
                     "Selecionar avaliadores",
                     "Distribuir projetos"
                 ],
@@ -119,38 +453,189 @@ else:
 
 
 
+
             ###################################################################################################
-            # SE NENHUMA AÇÃO SELECIONADA → MOSTRA PERGUNTAS
+            #  PERGUNTAS
             ###################################################################################################
 
-            if acao == "Ver perguntas":
 
-                if not perguntas:
-                    st.caption("Nenhuma pergunta cadastrada.")
-                else:
-                    for p in perguntas:
 
-                        tipo_legivel = {
-                            "texto_curto": "resposta curta",
-                            "texto_longo": "resposta longa",
-                            "numero": "número",
-                            "multipla_escolha": "múltipla escolha",
-                            "escolha_unica": "escolha única",
-                            "titulo": "título",
-                            "subtitulo": "subtítulo",
-                            "paragrafo": "parágrafo"
-                        }.get(p["tipo"], p["tipo"])
+            if acao == "Perguntas":
 
-                        # Renderização conforme tipo
-                        if p["tipo"] == "titulo":
-                            st.markdown(f"### {p['pergunta']} *( {tipo_legivel} )*")
-                        elif p["tipo"] == "subtitulo":
-                            st.markdown(f"#### {p['pergunta']} *( {tipo_legivel} )*")
-                        else:
-                            st.write(
-                                f"{str(p['ordem'])}. **{p['pergunta']}** "
-                                f"*( {tipo_legivel} )*"
+
+                # Controle dos botões de ações das perguntas.
+
+                key_reordenar = f"reordenar_{codigo_edital}_{estagio['id']}"
+
+                if key_reordenar not in st.session_state:
+                    st.session_state[key_reordenar] = False
+
+
+                st.write('')
+                
+                with st.container(horizontal=True):
+
+                    if not st.session_state[key_reordenar]:
+
+                        # Botão para abrir o diálogo de nova pergunta.
+                        if st.button(
+                            "Nova pergunta",
+                            icon=":material/add:",
+                            type="secondary",
+                            key=f"{codigo_edital}_{estagio['id']}_abrir_nova_pergunta"
+                        ):
+                            dialog_nova_pergunta(estagio, perguntas)
+
+                    # Botão para alternar entre os modos de listagem e reordenação.
+                    if st.button(
+                        "Voltar" if st.session_state[key_reordenar] else "Reordenar",
+                        icon=":material/arrow_back:" if st.session_state[key_reordenar] else ":material/swap_vert:",
+                        type="secondary",
+                        key=f"{key_reordenar}_botao"
+                    ):
+                        st.session_state[key_reordenar] = not st.session_state[key_reordenar]
+                        st.rerun()
+
+
+
+
+
+
+                ###################################################################################################
+                # LISTAGEM DAS PERGUNTAS
+                ###################################################################################################
+
+                # MODO DE REORDENAÇÃO
+
+                if st.session_state[key_reordenar]:
+
+                    if not perguntas:
+
+                        st.caption("Nenhuma pergunta para reordenar.")
+
+                    else:
+
+                        mapa_reordenacao = {
+                            f"{p['ordem']}. {p['pergunta']}" + ("\u200b" * indice): p["id"]
+                            for indice, p in enumerate(perguntas)
+                        }
+
+                        nova_ordem = sort_items(
+                            items=list(mapa_reordenacao.keys()),
+                            direction="vertical"
+                        )
+
+                        if st.button(
+                            "Salvar nova ordem",
+                            type="primary",
+                            icon=":material/save:",
+                            key=f"{codigo_edital}_{estagio['id']}_salvar_reordenacao"
+                        ):
+
+                            novas = []
+
+                            for i, item in enumerate(nova_ordem, start=1):
+
+                                id_pergunta = mapa_reordenacao[item]
+
+                                pergunta = next(
+                                    p for p in perguntas
+                                    if p["id"] == id_pergunta
+                                )
+
+                                # Atualiza somente a posição da pergunta.
+                                pergunta_atualizada = {
+                                    **pergunta,
+                                    "ordem": i
+                                }
+
+                                novas.append(pergunta_atualizada)
+
+                            colecao_editais.update_one(
+                                {"_id": edital["_id"]},
+                                {
+                                    "$set": {
+                                        "estagios.$[e].perguntas_estagio": novas
+                                    }
+                                },
+                                array_filters=[
+                                    {"e.id": estagio["id"]}
+                                ]
                             )
+
+                            st.toast(
+                                "Ordem atualizada com sucesso.",
+                                icon=":material/check:"
+                            )
+
+                            time.sleep(3)
+                            st.rerun()
+
+                # MODO DE LISTAGEM
+
+                else:
+
+
+                    st.write("")
+
+
+
+                    if not perguntas:
+
+                        st.caption("Nenhuma pergunta cadastrada.")
+
+                    else:
+
+
+
+                        for p in perguntas:
+
+                            tipo_legivel = {
+                                "texto_curto": "resposta curta",
+                                "texto_longo": "resposta longa",
+                                "numero": "número",
+                                "multipla_escolha": "múltipla escolha",
+                                "escolha_unica": "escolha única",
+                                "titulo": "título",
+                                "subtitulo": "subtítulo",
+                                "paragrafo": "parágrafo"
+                            }.get(p["tipo"], p["tipo"])
+
+                            with st.container(horizontal=True, vertical_alignment="center"):
+
+                                # Renderização conforme o tipo de pergunta.
+                                if p["tipo"] == "titulo":
+
+                                    st.markdown(
+                                        f"### {p['pergunta']} *( {tipo_legivel} )*"
+                                    )
+
+                                elif p["tipo"] == "subtitulo":
+
+                                    st.markdown(
+                                        f"#### {p['pergunta']} *( {tipo_legivel} )*"
+                                    )
+
+                                else:
+
+                                    st.write(
+                                        f"{str(p['ordem'])}. **{p['pergunta']}** "
+                                        f"*( {tipo_legivel} )*"
+                                    )
+
+                                if st.button(
+                                    "",
+                                    key=f"editar_pergunta_{codigo_edital}_{estagio['id']}_{p['id']}",
+                                    icon=":material/edit:",
+                                    type="tertiary",
+                                    
+                                ):
+
+                                    dialog_editar_pergunta(estagio, p, perguntas)
+
+
+
+
 
             ###################################################################################################
             # EDITAR ESTÁGIO
@@ -428,79 +913,79 @@ else:
                     # BOTÕES DE AÇÃO
                     # ------------------------------------------------------
 
-                    col_salvar, col_excluir = st.columns(2)
+                    with st.container(horizontal=True):
 
-                    # -------- SALVAR --------
-                    if col_salvar.button(
-                        "Salvar alterações",
-                        type="primary",
-                        icon=":material/save:",
-                        key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_salvar"
-                    ):
-                        if not texto.strip():
-                            st.error("O texto não pode ficar vazio.")
-                        elif tipo_db in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
-                            st.error("Informe pelo menos uma opção.")
-                        else:
-                            nova = {
-                                "id": pergunta_atual["id"],
-                                "tipo": tipo_db,
-                                "ordem": pergunta_atual["ordem"],
-                                "pergunta": texto.strip()
-                            }
+                        # -------- SALVAR --------
+                        if st.button(
+                            "Salvar alterações",
+                            type="primary",
+                            icon=":material/save:",
+                            key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_salvar"
+                        ):
+                            if not texto.strip():
+                                st.error("O texto não pode ficar vazio.")
+                            elif tipo_db in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
+                                st.error("Informe pelo menos uma opção.")
+                            else:
+                                nova = {
+                                    "id": pergunta_atual["id"],
+                                    "tipo": tipo_db,
+                                    "ordem": pergunta_atual["ordem"],
+                                    "pergunta": texto.strip()
+                                }
 
-                            if tipo_db in ["multipla_escolha", "escolha_unica"]:
-                                nova["opcoes"] = [o.strip() for o in opcoes if o.strip()]
+                                if tipo_db in ["multipla_escolha", "escolha_unica"]:
+                                    nova["opcoes"] = [o.strip() for o in opcoes if o.strip()]
 
-                            perguntas_atualizadas = [
-                                nova if p.get("id") == pergunta_atual["id"] else p
-                                for p in perguntas
+                                perguntas_atualizadas = [
+                                    nova if p.get("id") == pergunta_atual["id"] else p
+                                    for p in perguntas
+                                ]
+
+                                colecao_editais.update_one(
+                                    {"_id": edital["_id"]},
+                                    {"$set": {
+                                        "estagios.$[e].perguntas_estagio": perguntas_atualizadas
+                                    }},
+                                    array_filters=[
+                                        {"e.id": estagio["id"]}
+                                    ]
+                                )
+
+                                st.toast(
+                                    "Pergunta atualizada com sucesso.",
+                                    icon=":material/check:"
+                                )
+                                time.sleep(3)
+                                st.rerun()
+
+                        # -------- EXCLUIR --------
+                        if st.button(
+                            "Excluir pergunta",
+                            icon=":material/delete:",
+                            key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_excluir"
+                        ):
+                            perguntas_filtradas = [
+                                p for p in perguntas
+                                if p.get("id") != pergunta_atual["id"]
                             ]
 
                             colecao_editais.update_one(
                                 {"_id": edital["_id"]},
                                 {"$set": {
-                                    "estagios.$[e].perguntas_estagio": perguntas_atualizadas
+                                    "estagios.$[e].perguntas_estagio": perguntas_filtradas
                                 }},
                                 array_filters=[
                                     {"e.id": estagio["id"]}
                                 ]
                             )
 
-                            st.success(
-                                "Pergunta atualizada com sucesso.",
+                            st.toast(
+                                "Pergunta excluída com sucesso.",
                                 icon=":material/check:"
                             )
                             time.sleep(3)
                             st.rerun()
-
-                    # -------- EXCLUIR --------
-                    if col_excluir.button(
-                        "Excluir pergunta",
-                        icon=":material/delete:",
-                        key=f"{codigo_edital}_{estagio['id']}_{pergunta_atual['id']}_excluir"
-                    ):
-                        perguntas_filtradas = [
-                            p for p in perguntas
-                            if p.get("id") != pergunta_atual["id"]
-                        ]
-
-                        colecao_editais.update_one(
-                            {"_id": edital["_id"]},
-                            {"$set": {
-                                "estagios.$[e].perguntas_estagio": perguntas_filtradas
-                            }},
-                            array_filters=[
-                                {"e.id": estagio["id"]}
-                            ]
-                        )
-
-                        st.success(
-                            "Pergunta excluída com sucesso.",
-                            icon=":material/check:"
-                        )
-                        time.sleep(3)
-                        st.rerun()
 
 
 
