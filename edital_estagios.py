@@ -266,68 +266,203 @@ def dialog_editar_pergunta(estagio, pergunta_atual, perguntas):
 
     st.write("")
 
-    if st.button(
-        "Salvar alterações",
-        type="primary",
-        icon=":material/save:",
-        key=f"{base_key}_salvar"
+    ###################################################################################################
+    # BOTÕES DE SALVAR E EXCLUIR
+    ###################################################################################################
+
+    with st.container(
+        horizontal=True,
+        horizontal_alignment="distribute"
     ):
 
-        if not texto.strip():
+        if st.button(
+            "Salvar alterações",
+            type="primary",
+            icon=":material/save:",
+            key=f"{base_key}_salvar"
+        ):
 
-            st.error("O texto não pode ficar vazio.")
+            if not texto.strip():
 
-        elif tipo == "numero" and nota_maxima < nota_minima:
+                st.error("O texto não pode ficar vazio.")
 
-            st.error("A nota máxima não pode ser menor que a nota mínima.")
+            elif tipo == "numero" and nota_maxima < nota_minima:
 
-        elif tipo in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
+                st.error("A nota máxima não pode ser menor que a nota mínima.")
 
-            st.error("Informe pelo menos uma opção.")
+            elif tipo in ["multipla_escolha", "escolha_unica"] and not any(o.strip() for o in opcoes):
+
+                st.error("Informe pelo menos uma opção.")
+
+            else:
+
+                nova = {
+                    "id": pergunta_atual["id"],
+                    "tipo": tipo,
+                    "ordem": pergunta_atual["ordem"],
+                    "pergunta": texto.strip()
+                }
+
+                if tipo == "numero":
+                    nova["nota_minima"] = int(nota_minima)
+                    nova["nota_maxima"] = int(nota_maxima)
+
+                if tipo in ["multipla_escolha", "escolha_unica"]:
+                    nova["opcoes"] = [
+                        o.strip() for o in opcoes if o.strip()
+                    ]
+
+                perguntas_atualizadas = [
+                    nova if p.get("id") == pergunta_atual["id"] else p
+                    for p in perguntas
+                ]
+
+                colecao_editais.update_one(
+                    {"_id": edital["_id"]},
+                    {
+                        "$set": {
+                            "estagios.$[e].perguntas_estagio": perguntas_atualizadas
+                        }
+                    },
+                    array_filters=[
+                        {"e.id": estagio["id"]}
+                    ]
+                )
+
+                st.toast(
+                    "Pergunta atualizada com sucesso.",
+                    icon=":material/check:"
+                )
+
+                time.sleep(3)
+                st.rerun()
+
+        if st.button(
+            "",
+            type="secondary",
+            icon=":material/delete:",
+            help="Excluir pergunta",
+            key=f"{base_key}_excluir"
+        ):
+            st.session_state[f"{base_key}_confirmar_exclusao"] = True
+
+    ###################################################################################################
+    # VERIFICAÇÃO E CONFIRMAÇÃO DA EXCLUSÃO
+    ###################################################################################################
+
+    key_confirmacao = f"{base_key}_confirmar_exclusao"
+
+    if st.session_state.get(key_confirmacao, False):
+
+        # Recupera projetos do mesmo edital.
+        projetos_edital = db.projetos.find(
+            {"id_edital": id_edital},
+            {
+                "codigo_recebimento": 1,
+                "nome_organizacao": 1,
+                "respostas_estagios": 1
+            }
+        )
+
+        projetos_com_resposta = []
+
+        for projeto in projetos_edital:
+
+            # Verifica respostas vinculadas à pergunta e ao estágio.
+            respostas_estagio = [
+                r for r in projeto.get("respostas_estagios", [])
+                if r.get("id_estagio") == estagio["id"]
+            ]
+
+            possui_resposta = any(
+                resposta.get("resposta") not in [None, ""]
+                for registro in respostas_estagio
+                for resposta in registro.get("respostas", [])
+                if resposta.get("id_pergunta") == pergunta_atual["id"]
+            )
+
+            if possui_resposta:
+
+                identificacao = projeto.get(
+                    "codigo_recebimento",
+                    str(projeto["_id"])
+                )
+
+                nome_organizacao = projeto.get("nome_organizacao", "")
+
+                projetos_com_resposta.append(
+                    f"- **{identificacao}**"
+                    + (f" — {nome_organizacao}" if nome_organizacao else "")
+                )
+
+        st.divider()
+
+        if projetos_com_resposta:
+
+            st.warning(
+                "Não será possível excluir esta pergunta, pois existem "
+                "respostas registradas nos seguintes projetos:\n\n"
+                + "\n".join(projetos_com_resposta),
+                icon=":material/block:"
+            )
+
+            if st.button(
+                "Fechar",
+                type="secondary",
+                key=f"{base_key}_fechar_bloqueio"
+            ):
+                st.session_state[key_confirmacao] = False
+                st.rerun()
 
         else:
 
-            nova = {
-                "id": pergunta_atual["id"],
-                "tipo": tipo,
-                "ordem": pergunta_atual["ordem"],
-                "pergunta": texto.strip()
-            }
-
-            if tipo == "numero":
-                nova["nota_minima"] = int(nota_minima)
-                nova["nota_maxima"] = int(nota_maxima)
-
-            if tipo in ["multipla_escolha", "escolha_unica"]:
-                nova["opcoes"] = [
-                    o.strip() for o in opcoes if o.strip()
-                ]
-
-            perguntas_atualizadas = [
-                nova if p.get("id") == pergunta_atual["id"] else p
-                for p in perguntas
-            ]
-
-            colecao_editais.update_one(
-                {"_id": edital["_id"]},
-                {
-                    "$set": {
-                        "estagios.$[e].perguntas_estagio": perguntas_atualizadas
-                    }
-                },
-                array_filters=[
-                    {"e.id": estagio["id"]}
-                ]
+            st.warning(
+                "Deseja realmente excluiresta pergunta? Esta operação não poderá ser desfeita.",
+                icon=":material/warning:"
             )
 
-            st.toast(
-                "Pergunta atualizada com sucesso.",
-                icon=":material/check:"
-            )
+            with st.container(horizontal=True):
 
-            time.sleep(3)
-            st.rerun()
+                if st.button(
+                    "Confirmar exclusão",
+                    type="primary",
+                    icon=":material/delete:",
+                    key=f"{base_key}_confirmar"
+                ):
 
+                    # Remove somente a pergunta selecionada.
+                    colecao_editais.update_one(
+                        {"_id": edital["_id"]},
+                        {
+                            "$pull": {
+                                "estagios.$[e].perguntas_estagio": {
+                                    "id": pergunta_atual["id"]
+                                }
+                            }
+                        },
+                        array_filters=[
+                            {"e.id": estagio["id"]}
+                        ]
+                    )
+
+                    st.session_state[key_confirmacao] = False
+
+                    st.toast(
+                        "Pergunta excluída com sucesso.",
+                        icon=":material/check:"
+                    )
+
+                    time.sleep(3)
+                    st.rerun()
+
+                if st.button(
+                    "Cancelar",
+                    type="secondary",
+                    key=f"{base_key}_cancelar"
+                ):
+
+                    st.session_state[key_confirmacao] = False
+                    st.rerun()
 
 
 
