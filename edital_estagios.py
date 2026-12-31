@@ -472,7 +472,7 @@ else:
 
 
                 st.write('')
-                
+
                 with st.container(horizontal=True):
 
                     if not st.session_state[key_reordenar]:
@@ -497,6 +497,138 @@ else:
                         st.rerun()
 
 
+
+                    with st.popover(
+                        "Copiar de outro estágio",
+                        icon=":material/content_copy:"
+                    ):
+
+                        # Recupera os editais disponíveis.
+                        editais_disponiveis = list(
+                            colecao_editais.find(
+                                {},
+                                {
+                                    "codigo_edital": 1,
+                                    "nome_edital": 1,
+                                    "estagios": 1
+                                }
+                            )
+                        )
+
+                        mapa_editais = {
+                            str(e["_id"]): f"{e['codigo_edital']} - {e['nome_edital']}"
+                            for e in editais_disponiveis
+                        }
+
+                        # Identificação do edital de origem.
+                        ids_editais = list(mapa_editais.keys())
+
+                        id_edital_origem = st.selectbox(
+                            "Edital",
+                            options=ids_editais,
+                            format_func=lambda x: mapa_editais[x],
+                            key=f"copiar_edital_{codigo_edital}_{estagio['id']}"
+                        )
+
+                        # Recupera os estágios do edital selecionado.
+                        edital_origem = next(
+                            e for e in editais_disponiveis
+                            if str(e["_id"]) == id_edital_origem
+                        )
+
+                        estagios_origem = sorted(
+                            [
+                                e for e in edital_origem.get("estagios", [])
+                                if not (
+                                    str(edital_origem["_id"]) == id_edital
+                                    and e["id"] == estagio["id"]
+                                )
+                            ],
+                            key=lambda x: x.get("ordem_estagio", 999)
+                        )
+
+                        mapa_estagios = {
+                            e["id"]: e["nome_estagio"]
+                            for e in estagios_origem
+                        }
+
+                        if not mapa_estagios:
+
+                            st.caption("Nenhum outro estágio disponível neste edital.")
+
+                        else:
+
+                            id_estagio_origem = st.selectbox(
+                                "Estágio",
+                                options=list(mapa_estagios.keys()),
+                                format_func=lambda x: mapa_estagios[x],
+                                key=f"copiar_estagio_{codigo_edital}_{estagio['id']}"
+                            )
+
+                            if st.button(
+                                "Copiar perguntas",
+                                type="primary",
+                                icon=":material/content_copy:",
+                                key=f"executar_copia_{codigo_edital}_{estagio['id']}"
+                            ):
+
+                                # Recupera as perguntas do estágio de origem.
+                                estagio_origem = next(
+                                    e for e in estagios_origem
+                                    if e["id"] == id_estagio_origem
+                                )
+
+                                perguntas_origem = sorted(
+                                    estagio_origem.get("perguntas_estagio", []),
+                                    key=lambda x: x.get("ordem", 9999)
+                                )
+
+                                if not perguntas_origem:
+
+                                    st.error("O estágio selecionado não possui perguntas.")
+
+                                else:
+
+                                    # Define a próxima posição disponível.
+                                    proxima_ordem = max(
+                                        [p.get("ordem", 0) for p in perguntas],
+                                        default=0
+                                    ) + 1
+
+                                    perguntas_copiadas = []
+
+                                    for indice, pergunta in enumerate(perguntas_origem):
+
+                                        nova_pergunta = {
+                                            **pergunta,
+                                            "id": uuid.uuid4().hex,
+                                            "ordem": proxima_ordem + indice
+                                        }
+
+                                        perguntas_copiadas.append(nova_pergunta)
+
+                                    # Acrescenta as perguntas sem substituir as existentes.
+                                    colecao_editais.update_one(
+                                        {"_id": edital["_id"]},
+                                        {
+                                            "$push": {
+                                                "estagios.$[e].perguntas_estagio": {
+                                                    "$each": perguntas_copiadas
+                                                }
+                                            }
+                                        },
+                                        array_filters=[
+                                            {"e.id": estagio["id"]}
+                                        ]
+                                    )
+
+                                    st.toast(
+                                        f"{len(perguntas_copiadas)} pergunta(s) copiada(s) com sucesso.",
+                                        icon=":material/check:"
+                                    )
+
+                                    time.sleep(3)
+                                    st.rerun()
 
 
 
